@@ -23,8 +23,8 @@ mkdir -p "$ROOTFS/etc/apk/keys" "$BUILD_DIR"
 
 # Trust Alpine official keys + our local abuild signing key
 cp -a /etc/apk/keys/* "$ROOTFS/etc/apk/keys/" 2>/dev/null || true
-cp -a "$ROOT_DIR/repo/"*.rsa.pub "$ROOTFS/etc/apk/keys/" 2>/dev/null || true
-cp -a "$HOME/.abuild/"*.rsa.pub "$ROOTFS/etc/apk/keys/" 2>/dev/null || true
+cp -a "$ROOT_DIR/repo/"*.pub "$ROOTFS/etc/apk/keys/" 2>/dev/null || true
+cp -a "$HOME/.abuild/"*.pub "$ROOTFS/etc/apk/keys/" 2>/dev/null || true
 
 cat > "$ROOTFS/etc/apk/repositories" <<EOF
 ${LOCAL_REPO}

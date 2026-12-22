@@ -23,10 +23,10 @@ package() {
 		return 1
 	fi
 
-	mkdir -p "$pkgdir/lib/firmware"
+	mkdir -p "$pkgdir/usr/lib/firmware"
 	for sub in airoha mediatek rtl_nic; do
 		if [ -d "$fw_src/$sub" ]; then
-			cp -a "$fw_src/$sub" "$pkgdir/lib/firmware/"
+			cp -a "$fw_src/$sub" "$pkgdir/usr/lib/firmware/"
 		fi
 	done
 }

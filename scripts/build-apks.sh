@@ -10,12 +10,12 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 export REPODEST="$ROOT_DIR/repo"
 mkdir -p "$REPODEST"
 
-# Generate ephemeral signing key if none exists
-if [[ ! -d "$HOME/.abuild" ]] || ! ls "$HOME/.abuild/"*.rsa >/dev/null 2>&1; then
-	abuild-keygen -a -n
+# Generate ephemeral signing key and install its pubkey into /etc/apk/keys/
+if [[ ! -d "$HOME/.abuild" ]] || ! ls "$HOME/.abuild/"*.pub >/dev/null 2>&1; then
+	abuild-keygen -a -i -n
 fi
-cp -a "$HOME/.abuild/"*.rsa.pub "$REPODEST/" 2>/dev/null || true
-sudo cp -a "$HOME/.abuild/"*.rsa.pub /etc/apk/keys/ 2>/dev/null || true
+cp -a "$HOME/.abuild/"*.pub "$REPODEST/" 2>/dev/null || true
+sudo cp -a "$HOME/.abuild/"*.pub /etc/apk/keys/ 2>/dev/null || true
 
 # Build in strict dependency order
 for pkg in xr1710g-firmware linux-xr1710g hostapd-mlo xr1710g-base; do

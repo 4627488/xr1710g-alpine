@@ -66,7 +66,7 @@ package() {
 	cd "$builddir"
 	local _abi_release="$(make -s ARCH=arm64 kernelrelease)"
 
-	mkdir -p "$pkgdir/boot/dtbs-$_flavor/airoha" "$pkgdir/lib/modules/$_abi_release"
+	mkdir -p "$pkgdir/boot/dtbs-$_flavor/airoha" "$pkgdir/usr/lib/modules/$_abi_release"
 
 	install -Dm644 arch/arm64/boot/Image "$pkgdir/boot/vmlinuz-$_flavor"
 	install -Dm644 System.map "$pkgdir/boot/System.map-$_flavor"
@@ -77,8 +77,8 @@ package() {
 			"$pkgdir/boot/dtbs-$_flavor/airoha/an7581-gemtek_xr1710g-ubi.dtb"
 	fi
 
-	make ARCH=arm64 INSTALL_MOD_PATH="$pkgdir" INSTALL_MOD_STRIP=1 modules_install
-	rm -f "$pkgdir/lib/modules/$_abi_release/build" "$pkgdir/lib/modules/$_abi_release/source"
+	make ARCH=arm64 INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 modules_install
+	rm -f "$pkgdir/usr/lib/modules/$_abi_release/build" "$pkgdir/usr/lib/modules/$_abi_release/source"
 
 	# Standard Alpine kernel release marker for mkinitfs / apk triggers
 	mkdir -p "$pkgdir/usr/share/kernel/$_flavor"
