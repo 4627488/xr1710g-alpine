@@ -39,6 +39,7 @@ echo "[2/4] Installing default router configs & enabling OpenRC services..."
 cp -a "$ROOT_DIR/configs/interfaces" "$ROOTFS/etc/network/interfaces"
 cp -a "$ROOT_DIR/configs/dnsmasq.conf" "$ROOTFS/etc/dnsmasq.conf"
 cp -a "$ROOT_DIR/configs/fstab" "$ROOTFS/etc/fstab"
+cp -a "$ROOTFS/usr/share/xr1710g/nftables.nft" "$ROOTFS/etc/nftables.nft"
 echo "xr1710g-alpine" > "$ROOTFS/etc/hostname"
 ln -sf /sbin/init "$ROOTFS/init"
 

@@ -1,4 +1,6 @@
 build/
+build-local/
+.cache/
 repo/
 .sync-tmp/
 aports/linux-xr1710g/dts/

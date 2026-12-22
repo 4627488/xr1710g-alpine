@@ -53,6 +53,6 @@ package() {
 	install -Dm644 "$srcdir/xr1710g-fan.confd" "$pkgdir/etc/conf.d/xr1710g-fan"
 	install -Dm755 "$srcdir/xr1710g-npu-offload.initd" "$pkgdir/etc/init.d/xr1710g-npu-offload"
 	install -Dm755 "$srcdir/99-nft-flowtable" "$pkgdir/etc/ppp/ip-up.d/99-nft-flowtable"
-	install -Dm644 "$srcdir/nftables.nft" "$pkgdir/etc/nftables.nft"
+	install -Dm644 "$srcdir/nftables.nft" "$pkgdir/usr/share/xr1710g/nftables.nft"
 	install -Dm644 "$srcdir/99-xr1710g-router.conf" "$pkgdir/etc/sysctl.d/99-xr1710g-router.conf"
 }
