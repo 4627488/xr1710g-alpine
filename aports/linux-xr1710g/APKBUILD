@@ -1,0 +1,109 @@
+# Maintainer: Caizi Jiangnan <h4627488@nuaa.edu.cn>
+# Mainline Linux kernel package for Gemtek XR1710G (Airoha AN7581 + MT7996E)
+# Modeled directly after Alpine Linux's official linux-edge APKBUILD.
+
+_flavor=xr1710g
+pkgname=linux-$_flavor
+pkgver=7.1.0
+_kernver=${pkgver%.*}
+pkgrel=0
+pkgdesc="Mainline Linux kernel with Airoha AN7581 / Gemtek XR1710G hardware support"
+url="https://www.kernel.org"
+depends="initramfs-generator xr1710g-firmware"
+_depends_dev="perl gmp-dev elfutils-dev flex bison openssl-dev"
+makedepends="$_depends_dev sed installkernel bc linux-headers bash dtc findutils xz zstd"
+options="!strip !check"
+arch="aarch64"
+license="GPL-2.0-only"
+subpackages="$pkgname-dev:_dev"
+
+source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
+	config-xr1710g.aarch64
+	"
+
+# If pkgver has a .Z stable patchlevel (Z > 0), also pull the stable patch
+if [ "${pkgver%.0}" = "$pkgver" ]; then
+	source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
+		https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/patch-$pkgver.xz
+		config-xr1710g.aarch64
+		"
+fi
+
+builddir="$srcdir/linux-$_kernver"
+
+prepare() {
+	cd "$builddir"
+	if [ -f "$srcdir/patch-$pkgver.xz" ]; then
+		msg "Applying stable patch-$pkgver"
+		unxz -c "$srcdir/patch-$pkgver.xz" | patch -p1 -N
+	fi
+
+	# Apply minimal out-of-tree XR1710G / AN7581 patches synced from 4627488/openwrt
+	if [ -d "$startdir/patches" ]; then
+		for p in "$startdir"/patches/*.patch; do
+			[ -f "$p" ] || continue
+			msg "Applying $(basename "$p")"
+			patch -p1 -N < "$p"
+		done
+	fi
+
+	# Copy XR1710G Device Tree sources synced from 4627488/openwrt
+	if [ -d "$startdir/dts" ]; then
+		mkdir -p arch/arm64/boot/dts/airoha
+		cp -a "$startdir"/dts/*.dts* arch/arm64/boot/dts/airoha/
+		if ! grep -q 'an7581-gemtek_xr1710g-ubi.dtb' arch/arm64/boot/dts/airoha/Makefile 2>/dev/null; then
+			echo 'dtb-$(CONFIG_ARCH_AIROHA) += an7581-gemtek_xr1710g-ubi.dtb' >> arch/arm64/boot/dts/airoha/Makefile
+		fi
+	fi
+
+	# Merge Alpine ARM64 defconfig + XR1710G fragment
+	make ARCH=arm64 defconfig
+	scripts/kconfig/merge_config.sh -m .config "$srcdir/config-xr1710g.aarch64"
+	make ARCH=arm64 olddefconfig
+}
+
+build() {
+	cd "$builddir"
+	unset LDFLAGS
+	make ARCH=arm64 KBUILD_BUILD_VERSION="$((pkgrel + 1))-Alpine" \
+		Image modules dtbs
+}
+
+package() {
+	cd "$builddir"
+	local _abi_release="$(make -s ARCH=arm64 kernelrelease)"
+
+	mkdir -p "$pkgdir/boot/dtbs-$_flavor/airoha" "$pkgdir/lib/modules/$_abi_release"
+
+	install -Dm644 arch/arm64/boot/Image "$pkgdir/boot/vmlinuz-$_flavor"
+	install -Dm644 System.map "$pkgdir/boot/System.map-$_flavor"
+	install -Dm644 .config "$pkgdir/boot/config-$_flavor"
+
+	if [ -f arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dtb ]; then
+		install -Dm644 arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dtb \
+			"$pkgdir/boot/dtbs-$_flavor/airoha/an7581-gemtek_xr1710g-ubi.dtb"
+	fi
+
+	make ARCH=arm64 INSTALL_MOD_PATH="$pkgdir" INSTALL_MOD_STRIP=1 modules_install
+	rm -f "$pkgdir/lib/modules/$_abi_release/build" "$pkgdir/lib/modules/$_abi_release/source"
+
+	# Standard Alpine kernel release marker for mkinitfs / apk triggers
+	mkdir -p "$pkgdir/usr/share/kernel/$_flavor"
+	echo "$_abi_release" > "$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+}
+
+_dev() {
+	pkgdesc="Headers and scripts for building out-of-tree modules for $pkgname"
+	depends="$_depends_dev"
+	cd "$builddir"
+	local _abi_release="$(make -s ARCH=arm64 kernelrelease)"
+	local dir="$subpkgdir/usr/src/linux-headers-$_abi_release"
+
+	mkdir -p "$dir"
+	cp -a .config Module.symvers Makefile "$dir/"
+	mkdir -p "$dir/arch/arm64"
+	cp -a arch/arm64/Makefile arch/arm64/include "$dir/arch/arm64/"
+	cp -a include scripts "$dir/"
+	mkdir -p "$subpkgdir/lib/modules/$_abi_release"
+	ln -sf "/usr/src/linux-headers-$_abi_release" "$subpkgdir/lib/modules/$_abi_release/build"
+}

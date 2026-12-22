@@ -1,0 +1,5 @@
+# Regulatory domain for 5G/6G channels (US enables 6 GHz 320 MHz)
+WIFI_COUNTRY="US"
+
+# Space-separated hostapd config files (2.4G / 5G / 6G)
+HOSTAPD_CONFIGS="/etc/hostapd/phy0.0.conf /etc/hostapd/phy0.1.conf /etc/hostapd/phy0.2.conf"

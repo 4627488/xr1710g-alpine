@@ -1,0 +1,12 @@
+build/
+repo/
+.sync-tmp/
+aports/linux-xr1710g/dts/
+aports/linux-xr1710g/patches/
+aports/xr1710g-firmware/firmware/
+aports/*/src/
+aports/*/pkg/
+*.tar.gz
+*.tar.xz
+*.itb
+*.apk

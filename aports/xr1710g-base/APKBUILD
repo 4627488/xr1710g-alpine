@@ -1,0 +1,58 @@
+# Maintainer: Caizi Jiangnan <h4627488@nuaa.edu.cn>
+# Hardware enablement metapackage for Gemtek XR1710G on Alpine Linux:
+#   - NCT7802 hardware PWM fan curve (OpenRC)
+#   - Airoha AN7581 PPE/NPU hardware flowtable binder (OpenRC + PPPoE hook)
+#   - Native nftables ruleset (LAN + isolated IoT + hardware flow offload)
+#   - Automatic U-Boot FIT regeneration trigger on linux-xr1710g apk upgrade
+
+pkgname=xr1710g-base
+pkgver=1.0.0
+pkgrel=0
+pkgdesc="Alpine Linux hardware enablement & router base for Gemtek XR1710G"
+url="https://github.com/4627488/xr1710g-alpine"
+arch="aarch64"
+license="MIT"
+depends="
+	linux-xr1710g
+	xr1710g-firmware
+	hostapd-mlo
+	hostapd-mlo-openrc
+	alpine-base
+	alpine-conf
+	openrc
+	busybox-mdev-openrc
+	dropbear
+	dropbear-openrc
+	dropbear-scp
+	iproute2
+	ifupdown-ng
+	nftables
+	dnsmasq
+	ppp
+	ppp-pppoe
+	iw
+	ethtool
+	mtd-utils-ubi
+	u-boot-tools
+	chrony
+	ca-certificates
+	"
+triggers="$pkgname.trigger=/boot"
+options="!check !strip"
+
+source="xr1710g-fan.initd
+	xr1710g-fan.confd
+	xr1710g-npu-offload.initd
+	99-nft-flowtable
+	nftables.nft
+	99-xr1710g-router.conf
+	"
+
+package() {
+	install -Dm755 "$srcdir/xr1710g-fan.initd" "$pkgdir/etc/init.d/xr1710g-fan"
+	install -Dm644 "$srcdir/xr1710g-fan.confd" "$pkgdir/etc/conf.d/xr1710g-fan"
+	install -Dm755 "$srcdir/xr1710g-npu-offload.initd" "$pkgdir/etc/init.d/xr1710g-npu-offload"
+	install -Dm755 "$srcdir/99-nft-flowtable" "$pkgdir/etc/ppp/ip-up.d/99-nft-flowtable"
+	install -Dm644 "$srcdir/nftables.nft" "$pkgdir/etc/nftables.nft"
+	install -Dm644 "$srcdir/99-xr1710g-router.conf" "$pkgdir/etc/sysctl.d/99-xr1710g-router.conf"
+}

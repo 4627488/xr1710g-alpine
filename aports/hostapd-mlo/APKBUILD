@@ -1,0 +1,55 @@
+# Maintainer: Caizi Jiangnan <h4627488@nuaa.edu.cn>
+# Native Alpine hostapd package built with IEEE 802.11be (Wi-Fi 7) MLO, SAE-EXT-KEY,
+# and mt76 single-wiphy multi-radio support for MediaTek MT7996E.
+
+pkgname=hostapd-mlo
+pkgver=2.12_git20261201
+_commit="main"
+pkgrel=0
+pkgdesc="IEEE 802.11be (Wi-Fi 7 MLO / SAE-EXT-KEY) AP daemon for MT7996E"
+url="https://w1.fi/hostapd/"
+arch="aarch64"
+license="BSD-3-Clause"
+provides="hostapd=$pkgver-r$pkgrel"
+replaces="hostapd"
+makedepends="libnl3-dev openssl-dev linux-headers git"
+subpackages="$pkgname-openrc"
+options="!check"
+
+source="defconfig
+	hostapd-mlo.initd
+	hostapd-mlo.confd
+	"
+
+builddir="$srcdir/hostap"
+
+prepare() {
+	rm -rf "$builddir"
+	git clone --depth 1 https://w1.fi/hostap.git "$builddir"
+	cd "$builddir"
+
+	# Apply any non-ubus mt76/MLO patches synced from 4627488/openwrt
+	if [ -d "$startdir/patches" ]; then
+		for p in "$startdir"/patches/*.patch; do
+			[ -f "$p" ] || continue
+			msg "Applying $(basename "$p")"
+			patch -p1 -N < "$p" || warning "Skipped/already upstream: $(basename "$p")"
+		done
+	fi
+
+	cp "$srcdir/defconfig" "$builddir/hostapd/.config"
+}
+
+build() {
+	cd "$builddir/hostapd"
+	make -j"${JOBS:-$(nproc)}"
+}
+
+package() {
+	cd "$builddir/hostapd"
+	install -Dm755 hostapd "$pkgdir/usr/sbin/hostapd"
+	install -Dm755 hostapd_cli "$pkgdir/usr/bin/hostapd_cli"
+	install -dm755 "$pkgdir/etc/hostapd"
+	install -Dm755 "$srcdir/hostapd-mlo.initd" "$pkgdir/etc/init.d/hostapd-mlo"
+	install -Dm644 "$srcdir/hostapd-mlo.confd" "$pkgdir/etc/conf.d/hostapd-mlo"
+}

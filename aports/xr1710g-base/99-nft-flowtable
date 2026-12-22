@@ -1,0 +1,5 @@
+#!/bin/sh
+# Automatically add PPPoE interface ($1, e.g., ppp0) to Airoha NPU hardware flowtable
+IFACE="$1"
+[ -n "$IFACE" ] || exit 0
+nft add flowtable inet fw4 ft "{ hook ingress priority filter; devices = { \"$IFACE\" }; flags offload; counter; }" 2>/dev/null || true

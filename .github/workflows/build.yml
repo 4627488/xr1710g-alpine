@@ -1,0 +1,52 @@
+name: Build Alpine APK Repo & XR1710G Images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'aports/**'
+      - 'configs/**'
+      - 'scripts/**'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    container:
+      image: alpine:edge
+    steps:
+      - name: Install Alpine build toolchain
+        run: |
+          apk add --no-cache \
+            alpine-sdk bash git curl cpio gzip xz zstd \
+            squashfs-tools u-boot-tools dtc sudo
+
+      - name: Checkout xr1710g-alpine
+        uses: actions/checkout@v4
+
+      - name: Sync XR1710G DTS, non-upstream patches & firmware
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/sync-upstream.sh
+
+      - name: Build standard APK packages (abuild)
+        run: |
+          adduser -D -G abuild builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+          chown -R builder:abuild .
+          su - builder -c "cd '$PWD' && ./scripts/build-apks.sh"
+
+      - name: Build native Alpine FIT images (initramfs + sysupgrade)
+        run: |
+          ./scripts/build-images.sh
+
+      - name: Upload APK Repository & FIT Images
+        uses: actions/upload-artifact@v4
+        with:
+          name: xr1710g-alpine-aarch64
+          path: |
+            repo/
+            build/xr1710g-alpine-initramfs.itb
+            build/xr1710g-alpine-sysupgrade.itb

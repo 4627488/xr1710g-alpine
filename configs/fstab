@@ -1,0 +1,8 @@
+# Winbond W25N04KV (512 MiB SLC SPI-NAND) wear-aware layout:
+# All high-frequency write directories live in RAM (tmpfs).
+tmpfs   /tmp              tmpfs   nosuid,nodev,mode=1777,size=128M 0 0
+tmpfs   /run              tmpfs   nosuid,nodev,mode=0755,size=32M  0 0
+tmpfs   /var/log          tmpfs   nosuid,nodev,noexec,size=32M     0 0
+tmpfs   /var/cache        tmpfs   nosuid,nodev,size=32M            0 0
+tmpfs   /var/tmp          tmpfs   nosuid,nodev,size=32M            0 0
+debugfs /sys/kernel/debug debugfs defaults                         0 0

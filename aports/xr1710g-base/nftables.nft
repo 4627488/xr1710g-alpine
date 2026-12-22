@@ -1,0 +1,59 @@
+#!/usr/sbin/nft -f
+# Native Alpine nftables ruleset for Gemtek XR1710G
+# - br-lan (192.168.1.0/24): main LAN
+# - br-iot (192.168.20.0/24): isolated IoT (iot->wan & lan->iot allowed; iot->lan/router blocked)
+# - Airoha AN7581 PPE/NPU hardware flow offloading (flowtable ft with flags offload)
+
+flush ruleset
+
+table inet fw4 {
+	flowtable ft {
+		hook ingress priority filter
+		devices = { "lan2", "lan3", "lan4", "wan" }
+		flags offload
+		counter
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+
+		iifname "br-lan" accept
+
+		# Isolated IoT: DHCP + DNS only
+		iifname "br-iot" udp dport { 67, 68 } accept
+		iifname "br-iot" meta l4proto { tcp, udp } th dport 53 accept
+		iifname "br-iot" reject with icmpx type admin-prohibited
+
+		# WAN ICMPv6 & DHCPv6
+		ip6 nexthdr icmpv6 icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-request, echo-reply, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } limit rate 1000/second accept
+		iifname { "wan", "ppp0" } udp dport 546 accept
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+
+		meta l4proto { tcp, udp } flow add @ft
+
+		ct state established,related accept
+		ct state invalid drop
+
+		oifname "ppp0" tcp flags syn tcp option maxseg size set rt mtu
+
+		iifname "br-lan" oifname { "wan", "ppp0", "br-iot" } accept
+		iifname "br-iot" oifname { "wan", "ppp0" } accept
+		iifname "br-iot" reject with icmpx type admin-prohibited
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname { "wan", "ppp0" } masquerade
+	}
+}

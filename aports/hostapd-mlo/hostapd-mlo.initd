@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# Native Alpine OpenRC service for MT7996E Wi-Fi 7 Tri-Band MLO hostapd
+
+name="hostapd-mlo"
+description="Wi-Fi 7 Tri-Band MLO hostapd daemon"
+command="/usr/sbin/hostapd"
+pidfile="/run/hostapd-mlo.pid"
+
+depend() {
+	need networking
+	after hwdrivers modules
+}
+
+start_pre() {
+	iw reg set "${WIFI_COUNTRY:-US}" 2>/dev/null || true
+	local cfgs=""
+	for f in ${HOSTAPD_CONFIGS:-/etc/hostapd/phy0.0.conf /etc/hostapd/phy0.1.conf /etc/hostapd/phy0.2.conf}; do
+		[ -f "$f" ] && cfgs="$cfgs $f"
+	done
+	if [ -z "$cfgs" ]; then
+		ewarn "No hostapd config files found in /etc/hostapd/"
+		return 1
+	fi
+	command_args="-B -P $pidfile $cfgs"
+}
+
+start_post() {
+	if [ -x /etc/init.d/xr1710g-npu-offload ] && rc-service xr1710g-npu-offload status >/dev/null 2>&1; then
+		rc-service xr1710g-npu-offload reload >/dev/null 2>&1 || true
+	fi
+}

@@ -1,0 +1,53 @@
+#!/sbin/openrc-run
+# Hardware PWM thermal curve for Gemtek XR1710G (NCT7802)
+# Ported from 4627488/openwrt (luci-app-xr1710g-fan)
+
+name="xr1710g-fan"
+description="Gemtek XR1710G NCT7802 hardware PWM fan control"
+
+: "${XRFAN_PROFILE:=quiet}"
+
+depend() {
+	need dev hwdrivers
+}
+
+write_curve() {
+	local chip="$1"; shift
+	local point=1 temp duty
+	for temp in "$1" "$2" "$3" "$4" "$5"; do
+		echo "$((temp * 1000))" > "$chip/pwm1_auto_point${point}_temp" || return 1
+		point=$((point + 1))
+	done
+	shift 5
+	point=1
+	for duty in "$@"; do
+		echo "$duty" > "$chip/pwm1_auto_point${point}_pwm" || return 1
+		point=$((point + 1))
+	done
+}
+
+start() {
+	ebegin "Applying XR1710G fan profile (${XRFAN_PROFILE})"
+	local chip found=0
+	for chip in /sys/class/hwmon/hwmon*; do
+		[ "$(cat "$chip/name" 2>/dev/null)" = "nct7802" ] || continue
+		found=1
+		case "$XRFAN_PROFILE" in
+			quiet)       set -- 45 55 65 75 85 54 69 95 199 ;;
+			performance) set -- 35 45 55 65 75 69 95 150 199 ;;
+			stock)       set -- 50 60 70 80 90 54 69 110 210 ;;
+			*) eerror "Unknown XRFAN_PROFILE: $XRFAN_PROFILE"; eend 1; return 1 ;;
+		esac
+		echo 1 > "$chip/pwm1_enable" || { eend 1; return 1; }
+		if echo 255 > "$chip/pwm1" && write_curve "$chip" "$@" && echo 2 > "$chip/pwm1_enable"; then
+			eend 0
+			return 0
+		fi
+		ewarn "Curve update failed, failing safe to 100% fan speed"
+		echo 255 > "$chip/pwm1"
+		eend 1
+		return 1
+	done
+	[ "$found" -eq 0 ] && ewarn "nct7802 hwmon sensor not found"
+	eend 1
+}

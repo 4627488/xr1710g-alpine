@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds all 4 standard Alpine .apk packages in dependency order using abuild,
+# producing a signed local Alpine aarch64 APK repository in ./repo/xr1710g/aarch64/.
+#
+# Run inside an Alpine Linux aarch64 environment (native ARM64 container or CI).
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+export REPODEST="$ROOT_DIR/repo"
+mkdir -p "$REPODEST"
+
+# Generate ephemeral signing key if none exists
+if [[ ! -d "$HOME/.abuild" ]] || ! ls "$HOME/.abuild/"*.rsa >/dev/null 2>&1; then
+	abuild-keygen -a -n
+fi
+
+# Build in strict dependency order
+for pkg in xr1710g-firmware linux-xr1710g hostapd-mlo xr1710g-base; do
+	echo "=========================================="
+	echo "Building APK package: $pkg"
+	echo "=========================================="
+	(
+		cd "$ROOT_DIR/aports/$pkg"
+		abuild checksum
+		abuild -r
+	)
+done
+
+echo "Built APK repository:"
+ls -lh "$REPODEST"/aports/aarch64/ 2>/dev/null || find "$REPODEST" -name '*.apk' -o -name 'APKINDEX.tar.gz'

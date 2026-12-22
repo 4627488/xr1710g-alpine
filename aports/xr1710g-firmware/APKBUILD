@@ -1,0 +1,32 @@
+# Maintainer: Caizi Jiangnan <h4627488@nuaa.edu.cn>
+# Firmware blobs for Gemtek XR1710G:
+#   - Airoha EN7581 / MT7996 NPU firmware
+#   - MediaTek MT7996E Wi-Fi 7 firmware
+#   - Realtek RTL826x 10G PHY firmware
+
+pkgname=xr1710g-firmware
+pkgver=2026.12
+pkgrel=0
+pkgdesc="Hardware firmware blobs for Gemtek XR1710G (Airoha NPU, MT7996E Wi-Fi 7, RTL826x)"
+url="https://github.com/4627488/xr1710g-alpine"
+arch="noarch"
+license="custom"
+options="!strip !check !fhs"
+
+# Populated by scripts/sync-upstream.sh from linux-firmware & 4627488/openwrt
+source=""
+
+package() {
+	local fw_src="$startdir/firmware"
+	if [ ! -d "$fw_src" ]; then
+		error "Firmware directory $fw_src missing. Run scripts/sync-upstream.sh first."
+		return 1
+	fi
+
+	mkdir -p "$pkgdir/lib/firmware"
+	for sub in airoha mediatek rtl_nic; do
+		if [ -d "$fw_src/$sub" ]; then
+			cp -a "$fw_src/$sub" "$pkgdir/lib/firmware/"
+		fi
+	done
+}
