@@ -18,6 +18,17 @@ jobs:
       - name: Checkout xr1710g-alpine
         uses: actions/checkout@v4
 
+      - name: Restore ccache, kernel distfiles, and apk cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/ccache
+            .cache/distfiles
+            .cache/apk
+          key: xr1710g-alpine-arm64-${{ hashFiles('aports/linux-xr1710g/APKBUILD', 'aports/linux-xr1710g/config-xr1710g.aarch64') }}
+          restore-keys: |
+            xr1710g-alpine-arm64-
+
       - name: Sync XR1710G DTS, non-upstream patches & firmware
         run: |
           chmod +x scripts/*.sh
@@ -25,13 +36,15 @@ jobs:
 
       - name: Build standard APK packages & FIT images in native ARM64 Alpine edge container
         run: |
+          mkdir -p .cache/ccache .cache/distfiles .cache/apk
           docker run --rm \
             -v "$PWD:/work" \
+            -v "$PWD/.cache/apk:/etc/apk/cache" \
             -w /work \
             alpine:edge \
             /bin/sh -euxc '
-              apk add --no-cache \
-                alpine-sdk bash git curl cpio gzip xz zstd \
+              apk add \
+                alpine-sdk ccache bash git curl cpio gzip xz zstd \
                 squashfs-tools u-boot-tools dtc sudo
 
               adduser -D -G abuild builder
@@ -39,8 +52,9 @@ jobs:
               chown -R builder:abuild /work
 
               su - builder -c "cd /work && ./scripts/build-apks.sh"
+              su - builder -c "CCACHE_DIR=/work/.cache/ccache ccache -s" || true
               ./scripts/build-images.sh
-              chown -R $(id -u):$(id -g) /work/repo /work/build
+              chown -R $(id -u):$(id -g) /work/repo /work/build /work/.cache
             '
 
       - name: Upload APK Repository & FIT Images

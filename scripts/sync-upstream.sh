@@ -36,11 +36,15 @@ PATCH_DST="$ROOT_DIR/aports/linux-xr1710g/patches"
 rm -rf "$PATCH_DST"
 mkdir -p "$PATCH_DST"
 
-# Sync all v7.4+ / non-upstream AN7581 dt-bindings & driver patches needed by Linux 7.3 + an7581.dtsi
+# Sync ONLY AN7581/EN7581 v7.4+ / non-upstream dt-bindings & driver patches (skip unrelated AN7583/AN7589/EN751221)
 for f in "$WORK_DIR/openwrt/target/linux/airoha/patches-6.18/"*.patch; do
 	[ -f "$f" ] || continue
 	base="$(basename "$f")"
-	# Include any patch touching dt-bindings, scu-ssr, v7.4/v7.5, or AN7581 out-of-tree drivers
+	case "$base" in
+		*7583*|*7589*|*751221*|*en7523-add-support-for-AN758*)
+			continue
+			;;
+	esac
 	if grep -qE 'dt-bindings/|scu-ssr|en7523-clk|en7581-reset' "$f" 2>/dev/null; then
 		cp -a "$f" "$PATCH_DST/"
 		continue

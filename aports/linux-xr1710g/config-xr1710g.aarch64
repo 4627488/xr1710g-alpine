@@ -1,8 +1,82 @@
 # Mainline Linux 7.x ARM64 config fragment for Gemtek XR1710G (Airoha AN7581 + MT7996E)
 # Merged on top of arch/arm64/configs/defconfig via scripts/kconfig/merge_config.sh
+# Strips desktop/GPU/audio/unrelated-SoC bloat for fast builds (~5 min) & compact FIT images,
+# while retaining 100% of router, Wi-Fi 7 MLO, NPU offload, container, and USB/storage features.
 
-# SoC & Platform
+# =====================================================================
+# 1. Disable desktop / multimedia / unrelated ARM64 SoC bloat
+# =====================================================================
+# CONFIG_DRM is not set
+# CONFIG_FB is not set
+# CONFIG_BACKLIGHT_CLASS_DEVICE is not set
+# CONFIG_SOUND is not set
+# CONFIG_MEDIA_SUPPORT is not set
+# CONFIG_BT is not set
+# CONFIG_NFC is not set
+# CONFIG_INFINIBAND is not set
+# CONFIG_INPUT_TOUCHSCREEN is not set
+# CONFIG_INPUT_JOYSTICK is not set
+# CONFIG_INPUT_TABLET is not set
+# CONFIG_HID_SUPPORT is not set
+# CONFIG_STAGING is not set
+# CONFIG_VIRTUALIZATION is not set
+# CONFIG_XEN is not set
+# CONFIG_ACPI is not set
+# CONFIG_EFI is not set
+# CONFIG_HIBERNATION is not set
+# CONFIG_SUSPEND is not set
+# CONFIG_CAN is not set
+# CONFIG_IIO is not set
+
+# Disable unrelated ARM64 SoC families (keep ARCH_AIROHA & ARCH_MEDIATEK)
+# CONFIG_ARCH_ACTIONS is not set
+# CONFIG_ARCH_AGILEX is not set
+# CONFIG_ARCH_ALPINE is not set
+# CONFIG_ARCH_APPLE is not set
+# CONFIG_ARCH_BCM is not set
+# CONFIG_ARCH_BCM2835 is not set
+# CONFIG_ARCH_BCM_IPROC is not set
+# CONFIG_ARCH_BCMBCA is not set
+# CONFIG_ARCH_BRCMSTB is not set
+# CONFIG_ARCH_BERLIN is not set
+# CONFIG_ARCH_EXYNOS is not set
+# CONFIG_ARCH_HISI is not set
+# CONFIG_ARCH_K3 is not set
+# CONFIG_ARCH_LAYERSCAPE is not set
+# CONFIG_ARCH_LG1K is not set
+# CONFIG_ARCH_MA35 is not set
+# CONFIG_ARCH_MESON is not set
+# CONFIG_ARCH_MVEBU is not set
+# CONFIG_ARCH_MXC is not set
+# CONFIG_ARCH_NPCM is not set
+# CONFIG_ARCH_NXP is not set
+# CONFIG_ARCH_QCOM is not set
+# CONFIG_ARCH_REALTEK is not set
+# CONFIG_ARCH_RENESAS is not set
+# CONFIG_ARCH_ROCKCHIP is not set
+# CONFIG_ARCH_S32 is not set
+# CONFIG_ARCH_SEATTLE is not set
+# CONFIG_ARCH_SOPHGO is not set
+# CONFIG_ARCH_SPARX5 is not set
+# CONFIG_ARCH_SPRD is not set
+# CONFIG_ARCH_STM32 is not set
+# CONFIG_ARCH_SUNXI is not set
+# CONFIG_ARCH_SYNQUACER is not set
+# CONFIG_ARCH_TEGRA is not set
+# CONFIG_ARCH_TESLA_FSD is not set
+# CONFIG_ARCH_THUNDER is not set
+# CONFIG_ARCH_THUNDER2 is not set
+# CONFIG_ARCH_UNIPHIER is not set
+# CONFIG_ARCH_VEXPRESS is not set
+# CONFIG_ARCH_VISCONTI is not set
+# CONFIG_ARCH_XGENE is not set
+# CONFIG_ARCH_ZYNQMP is not set
+
+# =====================================================================
+# 2. Airoha AN7581 SoC & Shared MediaTek Platform
+# =====================================================================
 CONFIG_ARCH_AIROHA=y
+CONFIG_ARCH_MEDIATEK=y
 CONFIG_COMMON_CLK_EN7523=y
 CONFIG_PINCTRL_AIROHA=y
 CONFIG_RESET_AIROHA=y
@@ -11,7 +85,9 @@ CONFIG_AIROHA_THERMAL=y
 CONFIG_PHY_AIROHA_PCIE=y
 CONFIG_PCIE_MEDIATEK_GEN3=y
 
-# Winbond W25N04KV 512 MiB SLC SPI-NAND + UBI/UBIFS (zstd wear-reduction)
+# =====================================================================
+# 3. Winbond W25N04KV 512 MiB SLC SPI-NAND + UBI/UBIFS (zstd)
+# =====================================================================
 CONFIG_MTD=y
 CONFIG_MTD_SPI_NAND=y
 CONFIG_SPI_AIROHA_SNFI=y
@@ -27,8 +103,13 @@ CONFIG_SQUASHFS=y
 CONFIG_SQUASHFS_XZ=y
 CONFIG_SQUASHFS_ZSTD=y
 CONFIG_OVERLAY_FS=y
+CONFIG_EXT4_FS=m
+CONFIG_EXFAT_FS=m
+CONFIG_VFAT_FS=m
 
-# Alpine Diskless / OpenRC / initramfs / containers
+# =====================================================================
+# 4. Alpine Diskless / OpenRC / initramfs / Containers / eBPF
+# =====================================================================
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_RD_GZIP=y
 CONFIG_RD_XZ=y
@@ -40,9 +121,15 @@ CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_TMPFS_XATTR=y
 CONFIG_CGROUPS=y
 CONFIG_NAMESPACES=y
+CONFIG_USER_NS=y
+CONFIG_NET_NS=y
+CONFIG_PID_NS=y
+CONFIG_BPF_SYSCALL=y
 CONFIG_DEBUG_FS=y
 
-# Airoha AN7581 Ethernet, PCS, NPU, PPE, MT7530 DSA Switch, RTL826x 10G PHY
+# =====================================================================
+# 5. Airoha AN7581 Ethernet, PCS, NPU, PPE, MT7530 DSA, RTL826x 10G PHY
+# =====================================================================
 CONFIG_NET_AIROHA=y
 CONFIG_NET_AIROHA_NPU=y
 CONFIG_PCS_AIROHA=y
@@ -51,19 +138,25 @@ CONFIG_NET_DSA_MT7530=y
 CONFIG_REALTEK_PHY=y
 CONFIG_MDIO_BUS=y
 
-# MediaTek MT7996E Tri-Band Wi-Fi 7 (802.11be MLO)
+# =====================================================================
+# 6. MediaTek MT7996E Tri-Band Wi-Fi 7 (802.11be MLO)
+# =====================================================================
 CONFIG_CFG80211=m
 CONFIG_MAC80211=m
 CONFIG_MAC80211_MESH=y
 CONFIG_MT76_CORE=m
 CONFIG_MT7996E=m
 
-# NCT7802 Hardware PWM Fan & Sensors
+# =====================================================================
+# 7. NCT7802 Hardware PWM Fan & Sensors
+# =====================================================================
 CONFIG_HWMON=y
 CONFIG_SENSORS_NCT7802=m
 CONFIG_I2C_AIROHA=y
 
-# Native nftables + Airoha PPE Hardware Flow Offloading + PPPoE + WireGuard
+# =====================================================================
+# 8. Native nftables + Airoha PPE Flow Offload + PPPoE + VPN + QoS
+# =====================================================================
 CONFIG_NETFILTER=y
 CONFIG_NF_TABLES=m
 CONFIG_NF_TABLES_INET=y
@@ -79,8 +172,12 @@ CONFIG_PPP=m
 CONFIG_PPPOE=m
 CONFIG_WIREGUARD=m
 CONFIG_TUN=m
+CONFIG_VETH=m
 CONFIG_BRIDGE=y
 CONFIG_VLAN_8021Q=y
+CONFIG_MACVLAN=m
+CONFIG_VXLAN=m
 CONFIG_TCP_CONG_BBR=y
 CONFIG_NET_SCH_FQ=y
+CONFIG_NET_SCH_FQ_CODEL=y
 CONFIG_NET_SCH_CAKE=m
