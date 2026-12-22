@@ -36,19 +36,20 @@ PATCH_DST="$ROOT_DIR/aports/linux-xr1710g/patches"
 rm -rf "$PATCH_DST"
 mkdir -p "$PATCH_DST"
 
-# Core AN7581 out-of-tree patches not yet merged into mainline Linux 7.1
-for pattern in \
-	"310-02-net-airoha-deassert-XSI-line" \
-	"310-06-net-airoha-add-initial-fixup-for-GDM3-4" \
-	"310-07-airoha-ethernet-drop-xsi-mac-reset" \
-	"310-09-net-pcs-airoha-add-PCS-driver" \
-	"310-10-net-airoha-add-phylink-support" \
-	"402-09-thermal-drivers-airoha" \
-	"924-net-airoha-npu-use-coherent-mailbox-dma"
-do
-	for f in "$WORK_DIR/openwrt/target/linux/airoha/patches-6.18/"${pattern}*.patch; do
-		[ -f "$f" ] && cp -a "$f" "$PATCH_DST/"
-	done
+# Sync all v7.4+ / non-upstream AN7581 dt-bindings & driver patches needed by Linux 7.3 + an7581.dtsi
+for f in "$WORK_DIR/openwrt/target/linux/airoha/patches-6.18/"*.patch; do
+	[ -f "$f" ] || continue
+	base="$(basename "$f")"
+	# Include any patch touching dt-bindings, scu-ssr, v7.4/v7.5, or AN7581 out-of-tree drivers
+	if grep -qE 'dt-bindings/|scu-ssr|en7523-clk|en7581-reset' "$f" 2>/dev/null; then
+		cp -a "$f" "$PATCH_DST/"
+		continue
+	fi
+	case "$base" in
+		*v7.4*|*v7.5*|310-*|402-09-*|915-*|920-*|924-*)
+			cp -a "$f" "$PATCH_DST/"
+			;;
+	esac
 done
 
 # XR1710G fork hardware patches (RTL826x link speed, dual-HIF, NPU memory, DFS, EHT320)

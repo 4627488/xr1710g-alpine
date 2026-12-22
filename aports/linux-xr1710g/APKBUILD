@@ -59,7 +59,8 @@ build() {
 	cd "$builddir"
 	unset LDFLAGS
 	make ARCH=arm64 KBUILD_BUILD_VERSION="$((pkgrel + 1))-Alpine" \
-		Image modules dtbs
+		-j"${JOBS:-$(nproc)}" \
+		Image modules airoha/an7581-gemtek_xr1710g-ubi.dtb
 }
 
 package() {
