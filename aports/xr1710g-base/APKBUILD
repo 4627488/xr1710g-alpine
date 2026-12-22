@@ -38,7 +38,7 @@ depends="
 	ca-certificates
 	"
 triggers="$pkgname.trigger=/boot"
-options="!check !strip"
+options="!check !strip !tracedeps"
 
 source="xr1710g-fan.initd
 	xr1710g-fan.confd

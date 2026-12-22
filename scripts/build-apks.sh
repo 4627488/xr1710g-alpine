@@ -35,7 +35,11 @@ for pkg in xr1710g-firmware linux-xr1710g hostapd-mlo xr1710g-base; do
 	(
 		cd "$ROOT_DIR/aports/$pkg"
 		abuild checksum
-		abuild -r
+		if [[ "$pkg" == "xr1710g-base" ]]; then
+			abuild -d -r
+		else
+			abuild -r
+		fi
 	)
 done
 
