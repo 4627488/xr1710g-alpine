@@ -14,15 +14,7 @@ jobs:
   build-arm64:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
-    container:
-      image: alpine:edge
     steps:
-      - name: Install Alpine build toolchain
-        run: |
-          apk add --no-cache \
-            alpine-sdk bash git curl cpio gzip xz zstd \
-            squashfs-tools u-boot-tools dtc sudo
-
       - name: Checkout xr1710g-alpine
         uses: actions/checkout@v4
 
@@ -31,16 +23,25 @@ jobs:
           chmod +x scripts/*.sh
           ./scripts/sync-upstream.sh
 
-      - name: Build standard APK packages (abuild)
+      - name: Build standard APK packages & FIT images in native ARM64 Alpine edge container
         run: |
-          adduser -D -G abuild builder
-          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
-          chown -R builder:abuild .
-          su - builder -c "cd '$PWD' && ./scripts/build-apks.sh"
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            alpine:edge \
+            /bin/sh -euxc '
+              apk add --no-cache \
+                alpine-sdk bash git curl cpio gzip xz zstd \
+                squashfs-tools u-boot-tools dtc sudo
 
-      - name: Build native Alpine FIT images (initramfs + sysupgrade)
-        run: |
-          ./scripts/build-images.sh
+              adduser -D -G abuild builder
+              echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+              chown -R builder:abuild /work
+
+              su - builder -c "cd /work && ./scripts/build-apks.sh"
+              ./scripts/build-images.sh
+              chown -R $(id -u):$(id -g) /work/repo /work/build
+            '
 
       - name: Upload APK Repository & FIT Images
         uses: actions/upload-artifact@v4

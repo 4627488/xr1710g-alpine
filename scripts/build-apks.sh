@@ -14,6 +14,8 @@ mkdir -p "$REPODEST"
 if [[ ! -d "$HOME/.abuild" ]] || ! ls "$HOME/.abuild/"*.rsa >/dev/null 2>&1; then
 	abuild-keygen -a -n
 fi
+cp -a "$HOME/.abuild/"*.rsa.pub "$REPODEST/" 2>/dev/null || true
+sudo cp -a "$HOME/.abuild/"*.rsa.pub /etc/apk/keys/ 2>/dev/null || true
 
 # Build in strict dependency order
 for pkg in xr1710g-firmware linux-xr1710g hostapd-mlo xr1710g-base; do

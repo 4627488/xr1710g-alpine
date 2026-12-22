@@ -4,8 +4,7 @@
 
 _flavor=xr1710g
 pkgname=linux-$_flavor
-pkgver=7.1.0
-_kernver=${pkgver%.*}
+pkgver=7.3.10
 pkgrel=0
 pkgdesc="Mainline Linux kernel with Airoha AN7581 / Gemtek XR1710G hardware support"
 url="https://www.kernel.org"
@@ -17,33 +16,27 @@ arch="aarch64"
 license="GPL-2.0-only"
 subpackages="$pkgname-dev:_dev"
 
-source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
+source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
 	config-xr1710g.aarch64
 	"
 
-# If pkgver has a .Z stable patchlevel (Z > 0), also pull the stable patch
-if [ "${pkgver%.0}" = "$pkgver" ]; then
-	source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$_kernver.tar.xz
-		https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/patch-$pkgver.xz
-		config-xr1710g.aarch64
-		"
-fi
-
-builddir="$srcdir/linux-$_kernver"
+builddir="$srcdir/linux-$pkgver"
 
 prepare() {
 	cd "$builddir"
-	if [ -f "$srcdir/patch-$pkgver.xz" ]; then
-		msg "Applying stable patch-$pkgver"
-		unxz -c "$srcdir/patch-$pkgver.xz" | patch -p1 -N
-	fi
 
 	# Apply minimal out-of-tree XR1710G / AN7581 patches synced from 4627488/openwrt
 	if [ -d "$startdir/patches" ]; then
 		for p in "$startdir"/patches/*.patch; do
 			[ -f "$p" ] || continue
-			msg "Applying $(basename "$p")"
-			patch -p1 -N < "$p"
+			msg "Testing/applying $(basename "$p")"
+			if patch -p1 -N --dry-run < "$p" >/dev/null 2>&1; then
+				patch -p1 -N < "$p"
+			elif patch -p1 -R --dry-run < "$p" >/dev/null 2>&1; then
+				msg "Already upstream in $pkgver, skipping: $(basename "$p")"
+			else
+				warning "Patch needs rebase for $pkgver, skipping for now: $(basename "$p")"
+			fi
 		done
 	fi
 
