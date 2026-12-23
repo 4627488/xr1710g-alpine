@@ -35,7 +35,18 @@ for port in 3 4; do
     done
 done
 check 'EIP93 registered' grep -q '^driver.*eip93' /proc/crypto
-check 'CPU frequency policy' test -d /sys/devices/system/cpu/cpufreq/policy0
+policy=/sys/devices/system/cpu/cpufreq/policy0
+check 'CPU frequency policy' test -d "$policy"
+if [ -d "$policy" ]; then
+    check 'Shared CPU policy' grep -qx '0 1 2 3' "$policy/related_cpus"
+    check 'CPU clock in OPP table' awk '
+        NR == FNR { for (i = 1; i <= NF; i++) rates[$i] = 1; next }
+        $1 in rates { ok = 1 }
+        END { exit !ok }
+    ' "$policy/scaling_available_frequencies" "$policy/cpuinfo_cur_freq"
+    printf '      %s kHz (%s)\n' "$(cat "$policy/cpuinfo_cur_freq")" "$(cat "$policy/scaling_governor")"
+fi
+check 'CPU cooling device' grep -qx 'cpufreq-cpu0' /sys/class/thermal/cooling_device*/type
 check 'PPPoE interface' test -d /sys/class/net/ppp0
 check 'NPU bound' test -L /sys/bus/platform/devices/1e900000.npu/driver
 dmesg | grep -E 'NPU (fw )?version:|pcs_config failed|cpufreq-dt:|Invalid calculated CRC32|WARNING:|chip full reset failed' || :
