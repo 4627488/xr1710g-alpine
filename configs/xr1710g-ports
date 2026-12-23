@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+description="Name XR1710G Ethernet ports from their device tree nodes"
+depend() {
+    need sysfs
+    after hwdrivers modules
+    before networking nftables
+}
+start() {
+    local path port name i=0
+    while [ "$i" -lt 20 ]; do
+        for path in /sys/class/net/eth*; do
+            [ -r "$path/of_node/openwrt,netdev-name" ] || continue
+            name=$(tr -d '\000' < "$path/of_node/openwrt,netdev-name")
+            case "$name" in wan|lan2) ;; *) continue ;; esac
+            port=${path##*/}
+            ip link set dev "$port" down && ip link set dev "$port" name "$name" || return 1
+        done
+        [ -d /sys/class/net/lan4 ] && [ -d /sys/class/net/lan3 ] && [ -d /sys/class/net/lan2 ] && [ -d /sys/class/net/wan ] && return 0
+        sleep 1
+        i=$((i+1))
+    done
+    eerror "Missing Ethernet port. Check dmesg and the AN7581 device tree."
+    return 1
+}

@@ -13,22 +13,31 @@ depend() {
 
 bind_interfaces() {
 	local devs="" iface
-	for iface in lan2 lan3 lan4 wan ppp0 ap-mld0 phy0.0-ap0; do
+	for iface in lan2 lan3 lan4 wan; do
 		if [ -d "/sys/class/net/$iface" ]; then
 			devs="${devs:+$devs, }\"$iface\""
 		fi
 	done
-	[ -n "$devs" ] && nft add flowtable inet fw4 ft "{ hook ingress priority filter; devices = { $devs }; flags offload; counter; }" 2>/dev/null || true
+	[ -n "$devs" ] || return 1
+	if nft list flowtable inet fw4 ft >/dev/null 2>&1; then
+		nft add flowtable inet fw4 ft "{ hook ingress priority filter; devices = { $devs }; flags offload; counter; }"
+	else
+		nft -f - <<EOF
+add flowtable inet fw4 ft { hook ingress priority filter; devices = { $devs }; flags offload; counter; }
+insert rule inet fw4 forward meta l4proto { tcp, udp } flow add @ft
+EOF
+	fi
+
 }
 
 start() {
 	ebegin "Binding interfaces to Airoha NPU hardware flowtable"
 	bind_interfaces
-	eend 0
+	eend $?
 }
 
 reload() {
 	ebegin "Refreshing Airoha NPU hardware flowtable bindings"
 	bind_interfaces
-	eend 0
+	eend $?
 }

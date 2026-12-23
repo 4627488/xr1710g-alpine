@@ -12,3 +12,5 @@ aports/*/pkg/
 *.tar.xz
 *.itb
 *.apk
+
+.sync-tmp.*/

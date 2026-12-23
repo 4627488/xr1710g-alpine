@@ -21,27 +21,24 @@ if [[ ! -f "$TARBALL" ]]; then
 	curl -fsSL "https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x/linux-${KVER}.tar.xz" -o "$TARBALL"
 fi
 
-KSRC="$BUILD_DIR/linux-${KVER}"
-if [[ ! -d "$KSRC" ]]; then
+inputs=$(cd "$ROOT_DIR/aports/linux-xr1710g" && sha256sum openwrt-patches.list *.patch patches/*.patch dts/*.dts* | sha256sum | cut -c1-16)
+mkdir -p "$BUILD_DIR/$inputs"
+KSRC="$BUILD_DIR/$inputs/linux-${KVER}"
+if [[ ! -e "$KSRC/.xr-ready" ]]; then
 	echo "[3/5] Extracting & patching linux-${KVER}..."
-	tar -xf "$TARBALL" -C "$BUILD_DIR"
+	tar -xf "$TARBALL" -C "$BUILD_DIR/$inputs"
 	(
 		cd "$KSRC"
-		for p in "$ROOT_DIR/aports/linux-xr1710g/patches/"*.patch; do
-			[ -f "$p" ] || continue
-			if patch -p1 -N --dry-run < "$p" >/dev/null 2>&1; then
-				patch -p1 -N < "$p" >/dev/null
-				echo "  applied: $(basename "$p")"
-			elif patch -p1 -R --dry-run < "$p" >/dev/null 2>&1; then
-				echo "  already upstream: $(basename "$p")"
-			else
-				echo "  skipped (needs rebase): $(basename "$p")"
-			fi
-		done
+		while IFS= read -r name; do
+			patch -p1 --batch -N < "$ROOT_DIR/aports/linux-xr1710g/patches/$name" || exit 1
+		done < "$ROOT_DIR/aports/linux-xr1710g/openwrt-patches.list"
 		mkdir -p arch/arm64/boot/dts/airoha
 		cp -a "$ROOT_DIR/aports/linux-xr1710g/dts/"*.dts* arch/arm64/boot/dts/airoha/
+		patch -p1 --batch < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-7.3.patch"
+		patch -p1 --batch < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-link-7.3.patch"
 		grep -q 'an7581-gemtek_xr1710g-ubi.dtb' arch/arm64/boot/dts/airoha/Makefile 2>/dev/null || \
 			echo 'dtb-$(CONFIG_ARCH_AIROHA) += an7581-gemtek_xr1710g-ubi.dtb' >> arch/arm64/boot/dts/airoha/Makefile
+		touch .xr-ready
 	)
 fi
 
@@ -53,6 +50,10 @@ export CCACHE_MAXSIZE="2G"
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" defconfig
 	scripts/kconfig/merge_config.sh -m .config "$ROOT_DIR/aports/linux-xr1710g/config-xr1710g.aarch64"
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" olddefconfig
+	# Check the resolved kernel config after Kconfig dependency resolution.
+	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA MDIO_AIROHA PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
+		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
+	done
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" -j"$JOBS" \
 		Image modules airoha/an7581-gemtek_xr1710g-ubi.dtb
 

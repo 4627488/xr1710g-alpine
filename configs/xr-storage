@@ -1,0 +1,8 @@
+#!/bin/sh
+umask 077
+mount -t ubifs -o noatime ubi0:rootfs_data /media/ubi || exit 0
+mkdir -p /media/ubi/xr-config || exit 0
+f=/media/ubi/xr-config/xr1710g-alpine.apkovl.tar.gz
+if [ -s "$f" ] && gzip -t "$f"; then
+    tar xzf "$f" -C / || echo 'Failed to restore Alpine overlay'
+fi

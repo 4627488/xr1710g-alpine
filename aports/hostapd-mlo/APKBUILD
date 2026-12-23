@@ -5,7 +5,7 @@
 pkgname=hostapd-mlo
 pkgver=2.12_git20261201
 _commit="main"
-pkgrel=0
+pkgrel=1
 pkgdesc="IEEE 802.11be (Wi-Fi 7 MLO / SAE-EXT-KEY) AP daemon for MT7996E"
 url="https://w1.fi/hostapd/"
 arch="aarch64"

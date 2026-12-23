@@ -2,18 +2,11 @@
 # Native Alpine nftables ruleset for Gemtek XR1710G
 # - br-lan (192.168.1.0/24): main LAN
 # - br-iot (192.168.20.0/24): isolated IoT (iot->wan & lan->iot allowed; iot->lan/router blocked)
-# - Airoha AN7581 PPE/NPU hardware flow offloading (flowtable ft with flags offload)
+# - Offload is installed separately only after firewall startup.
 
 flush ruleset
 
 table inet fw4 {
-	flowtable ft {
-		hook ingress priority filter
-		devices = { "lan2", "lan3", "lan4", "wan" }
-		flags offload
-		counter
-	}
-
 	chain input {
 		type filter hook input priority filter; policy drop;
 
@@ -35,8 +28,6 @@ table inet fw4 {
 
 	chain forward {
 		type filter hook forward priority filter; policy drop;
-
-		meta l4proto { tcp, udp } flow add @ft
 
 		ct state established,related accept
 		ct state invalid drop

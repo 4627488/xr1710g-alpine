@@ -4,7 +4,7 @@ iface lo inet loopback
 auto br-lan
 iface br-lan inet static
 	bridge-ports lan2 lan3 lan4
-	bridge-stp on
+	bridge-stp off
 	address 192.168.1.1/24
 
 auto br-iot
@@ -12,7 +12,3 @@ iface br-iot inet static
 	bridge-ports none
 	bridge-stp off
 	address 192.168.20.1/24
-
-auto wan
-iface wan inet manual
-	up ip link set wan up

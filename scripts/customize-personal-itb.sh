@@ -12,17 +12,20 @@
 #     [--out ./xr1710g-alpine-personal-initramfs.itb]
 
 set -euo pipefail
+umask 077
+PERSIST=0
 
 ITB=""
 HOSTAPD_DIR=""
 SSH_KEY=""
 PPPOE_USER=""
-PPPOE_PASS=""
+PPPOE_PASS="${PPPOE_PASS:-}"
 PPPOE_SVC=""
 OUT="xr1710g-alpine-personal-initramfs.itb"
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
+		--diskless-ubi)  PERSIST=1; shift ;;
 		--itb)           ITB="$2"; shift 2 ;;
 		--hostapd-dir)   HOSTAPD_DIR="$2"; shift 2 ;;
 		--ssh-key)       SSH_KEY="$2"; shift 2 ;;
@@ -54,6 +57,13 @@ echo "[2/4] Unpacking Alpine initramfs..."
 (cd "$WORK/rootfs" && gzip -dc "$WORK/rootfs.cpio.gz" | cpio -idmu 2>/dev/null)
 
 echo "[3/4] Injecting private configs..."
+[[ -s "$SSH_KEY" ]] || { echo "A readable --ssh-key is required for key-only access" >&2; exit 1; }
+if (( PERSIST )); then
+	test -x "$WORK/rootfs/etc/xr-storage"
+	mkdir -p "$WORK/rootfs/media/ubi"
+	sed -i '1i ::sysinit:/etc/xr-storage' "$WORK/rootfs/etc/inittab"
+	printf '%s\n' 'LBU_BACKUPDIR=/media/ubi/xr-config' 'BACKUP_LIMIT=3' >> "$WORK/rootfs/etc/lbu/lbu.conf"
+fi
 if [[ -n "$SSH_KEY" && -f "$SSH_KEY" ]]; then
 	mkdir -p "$WORK/rootfs/root/.ssh" "$WORK/rootfs/etc/dropbear"
 	chmod 700 "$WORK/rootfs/root/.ssh"
@@ -64,23 +74,41 @@ fi
 
 if [[ -n "$HOSTAPD_DIR" && -d "$HOSTAPD_DIR" ]]; then
 	mkdir -p "$WORK/rootfs/etc/hostapd"
+	ln -sf /etc/init.d/hostapd-mlo "$WORK/rootfs/etc/runlevels/default/hostapd-mlo"
 	for idx in 0 1 2; do
 		if [[ -f "$HOSTAPD_DIR/hostapd-phy0.${idx}.conf" ]]; then
-			cp -a "$HOSTAPD_DIR/hostapd-phy0.${idx}.conf" "$WORK/rootfs/etc/hostapd/phy0.${idx}.conf"
+			src="$HOSTAPD_DIR/hostapd-phy0.${idx}.conf"
+			dst="$WORK/rootfs/etc/hostapd/phy0.${idx}.conf"
+			sed -E '/^(noscan|ht_coex|he_btwt_disabled|mld_link_id)=/d; /^wds_bridge=$/d; /^he_bss_color=128$/d' "$src" > "$dst"
+			chmod 600 "$dst"
+			# Runtime secrets and VLAN files must be explicitly supplied, even when empty.
+			while IFS='=' read -r opt file; do
+				case "$opt" in wpa_psk_file|sae_password_file|vlan_file) ;; *) continue ;; esac
+				base=$(basename "$file")
+				[[ "$file" == "/var/run/$base" && "$base" =~ ^[A-Za-z0-9_.-]+$ && -f "$HOSTAPD_DIR/$base" ]] || { echo "Missing or invalid hostapd sidecar: $base" >&2; exit 1; }
+				install -m600 "$HOSTAPD_DIR/$base" "$WORK/rootfs/etc/hostapd/$base"
+				sed -i "s|^$opt=/var/run/$base$|$opt=/etc/hostapd/$base|" "$dst"
+			done < "$src"
 			echo "  + Installed /etc/hostapd/phy0.${idx}.conf"
 		fi
 	done
 fi
 
+if [[ -n "$PPPOE_USER" && -z "$PPPOE_PASS" ]]; then
+	read -rs -p "PPPoE password: " PPPOE_PASS
+	echo
+fi
 if [[ -n "$PPPOE_USER" && -n "$PPPOE_PASS" ]]; then
+	for value in "$PPPOE_USER" "$PPPOE_PASS" "$PPPOE_SVC"; do
+		[[ "$value" != *$'\n'* && "$value" != *$'\r'* && "$value" != *'"'* && "$value" != *'\'* ]] || { echo "Unsupported PPP quoting character" >&2; exit 1; }
+	done
 	mkdir -p "$WORK/rootfs/etc/ppp/peers"
 	cat > "$WORK/rootfs/etc/ppp/peers/isp" <<EOF
-plugin rp-pppoe.so wan
+plugin pppoe.so wan
 user "${PPPOE_USER}"
-${PPPOE_SVC:+rp_pppoe_service "${PPPOE_SVC}"}
+${PPPOE_SVC:+pppoe-service "${PPPOE_SVC}"}
 noauth
 defaultroute
-replacedefaultroute
 usepeerdns
 persist
 maxfail 0
@@ -91,14 +119,11 @@ EOF
 	printf '"%s" * "%s" *\n' "$PPPOE_USER" "$PPPOE_PASS" > "$WORK/rootfs/etc/ppp/chap-secrets"
 	printf '"%s" * "%s" *\n' "$PPPOE_USER" "$PPPOE_PASS" > "$WORK/rootfs/etc/ppp/pap-secrets"
 	chmod 600 "$WORK/rootfs/etc/ppp/chap-secrets" "$WORK/rootfs/etc/ppp/pap-secrets"
-	cat >> "$WORK/rootfs/etc/network/interfaces" <<'EOF'
-
-auto ppp0
-iface ppp0 inet ppp
-	provider isp
-EOF
+	test -x "$WORK/rootfs/etc/init.d/xr-wan"
+	ln -sf /etc/init.d/xr-wan "$WORK/rootfs/etc/runlevels/default/xr-wan"
 	# Ensure dnsmasq has standalone upstream DNS before any local proxy is installed
 	cat >> "$WORK/rootfs/etc/dnsmasq.conf" <<'EOF'
+no-resolv
 server=223.5.5.5
 server=119.29.29.29
 EOF
@@ -118,7 +143,7 @@ cat > "$WORK/personal.its" <<EOF
 			description = "Mainline Linux (linux-xr1710g)";
 			data = /incbin/("$WORK/kernel.gz");
 			type = "kernel"; arch = "arm64"; os = "linux"; compression = "gzip";
-			load = <0x80080000>; entry = <0x80080000>;
+			load = <0x80200000>; entry = <0x80200000>;
 			hash-1 { algo = "crc32"; }; hash-2 { algo = "sha1"; };
 		};
 		fdt-1 {
@@ -142,4 +167,5 @@ cat > "$WORK/personal.its" <<EOF
 EOF
 
 mkimage -f "$WORK/personal.its" "$OUT"
+chmod 600 "$OUT"
 ls -lh "$OUT"
