@@ -1,42 +1,67 @@
 #!/usr/sbin/nft -f
-# Native Alpine nftables ruleset for Gemtek XR1710G
-# - br-lan (192.168.1.0/24): main LAN
-# - br-iot (192.168.20.0/24): isolated IoT (iot->wan & lan->iot allowed; iot->lan/router blocked)
-# - Offload is installed separately only after firewall startup.
-
-flush ruleset
+# Replace only the gateway table. sing-box owns its own rules and marks.
+destroy table inet fw4
 
 table inet fw4 {
+	# xr1710g-ports names these devices before nftables starts.
+	flowtable ft {
+		hook ingress priority filter;
+		devices = { lan2, lan3, lan4, wan };
+		flags offload;
+		counter;
+	}
+
+	chain source_check {
+		iifname "br-lan" ip saddr != 192.168.1.0/24 counter drop
+		iifname "br-iot" ip saddr != 192.168.20.0/24 counter drop
+		iifname { "ppp0", "wan" } ip saddr { 127.0.0.0/8, 192.168.1.0/24, 192.168.20.0/24 } counter drop
+	}
+
 	chain input {
 		type filter hook input priority filter; policy drop;
-
 		iifname "lo" accept
+
+		# DHCP discovery can originate from 0.0.0.0.
+		iifname { "br-lan", "br-iot" } meta nfproto ipv4 udp sport 68 udp dport 67 accept
+		jump source_check
+		iifname "ppp0" ip6 saddr fe80::/10 ip6 hoplimit 255 icmpv6 type nd-router-advert accept
+		icmpv6 type { nd-router-advert, nd-redirect } counter drop
+		ip protocol icmp icmp type redirect counter drop
+		ct state invalid counter drop
 		ct state established,related accept
-		ct state invalid drop
 
-		iifname "br-lan" accept
+		# Preserve PMTU discovery, IPv6 neighbour discovery and DHCPv6.
+		ip protocol icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+		ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+		iifname "ppp0" ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+		iifname { "br-lan", "br-iot" } meta l4proto { tcp, udp } th dport 53 accept
+		iifname "br-iot" counter reject with icmpx type admin-prohibited
 
-		# Isolated IoT: DHCP + DNS only
-		iifname "br-iot" udp dport { 67, 68 } accept
-		iifname "br-iot" meta l4proto { tcp, udp } th dport 53 accept
-		iifname "br-iot" reject with icmpx type admin-prohibited
-
-		# WAN ICMPv6 & DHCPv6
-		ip6 nexthdr icmpv6 icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem, echo-request, echo-reply, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } limit rate 1000/second accept
-		iifname { "wan", "ppp0" } udp dport 546 accept
+		iifname "br-lan" ip daddr 192.168.1.1 tcp dport 22 counter accept
+		# Allow the dynamic local listeners only for redirected LAN traffic.
+		iifname "br-lan" ct status dnat meta l4proto { tcp, udp } counter accept
+		iifname "br-lan" icmp type echo-request accept
+		icmpv6 type echo-request limit rate 20/second burst 40 packets accept
+		counter drop
 	}
 
 	chain forward {
 		type filter hook forward priority filter; policy drop;
+		jump source_check
+		ct state invalid counter drop
 
+		# Do not put transparent proxy or inter-zone flows in the PPE.
+		iifname "br-lan" oifname "sbtun0" counter accept
+		iifname "sbtun0" oifname "br-lan" ct state established,related counter accept
+		iifname { "ppp0", "wan" } oifname { "br-lan", "br-iot" } ct state established meta l4proto { tcp, udp } flow add @ft
 		ct state established,related accept
-		ct state invalid drop
 
 		oifname "ppp0" tcp flags syn tcp option maxseg size set rt mtu
-
 		iifname "br-lan" oifname { "wan", "ppp0", "br-iot" } accept
 		iifname "br-iot" oifname { "wan", "ppp0" } accept
-		iifname "br-iot" reject with icmpx type admin-prohibited
+		iifname "br-iot" counter reject with icmpx type admin-prohibited
+		counter drop
 	}
 
 	chain output {

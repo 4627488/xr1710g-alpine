@@ -89,3 +89,11 @@ sudo ./scripts/customize-personal-itb.sh \
 内置 TUN、IPv4/IPv6 策略路由与连接标记。nftables 的 REDIRECT、TPROXY、socket、FIB、NFQUEUE 以及 IFB、HTB、CAKE 等按需加载。两个构建入口都会检查 Kconfig 最终结果。升级时使用同一轮构建的内核和模块，保留已有的 nftables 和 PPE 转发配置。
 
 在路由器以 root 执行 `sh scripts/check-proxy-kernel.sh`。依赖 unshare、iproute2、tc 和 nftables。脚本在独立网络命名空间创建双栈策略路由、TUN 和临时规则，退出时由内核清理，已加载的模块可能保留。检查覆盖规则安装和路由查找，实际代理连通性需另行验证。本补丁不会自动接管流量，也不包含用户订阅。
+
+## 网关策略与持久化
+
+- 内核默认 BBR 和 fq，保留 CUBIC。BBR 控制本机发起或终止的 TCP，纯 NAT 转发由两端控制。fq 是默认队列，多队列和虚拟接口可显示 mq 或 noqueue。
+- 先由 xr1710g-ports 准备 lan2、lan3、lan4、wan，再由 nftables 加载规则并开启转发。旧系统升级时请同步更新 /etc/nftables.nft，在 /etc/conf.d/nftables 设置 enable_forwarding="yes"，并核对网段、管理地址和可选 TUN 接口 sbtun0。单独升级 APK 不会迁移用户配置。
+- input 和 forward 默认丢弃。IoT 可用 DHCP、DNS 和外网，不能主动连接 LAN。管理 SSH 限 LAN。PPE 仅处理外网返回的已建立连接，代理和跨区流量不参与。
+- 先运行 `nft -c -f /etc/nftables.nft`，通过后执行 `rc-service nftables reload`。只替换 inet fw4，保留其他服务的表。避免 stop/start 清空整个规则集。
+- 无盘系统用 `lbu status` 核对 /etc 变化，必要时用 `lbu include` 指定文件，再执行 `lbu commit`。临时 nft 或 sysctl 命令不会自动变成配置文件。

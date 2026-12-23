@@ -11,5 +11,12 @@ depend() {
 start_pre() {
     nft list chain inet fw4 input >/dev/null || return 1
     ip link set wan up || return 1
-    sysctl -w net.ipv4.ip_forward=1
+    # Interfaces created before sysctl may have inherited host defaults.
+    local attr
+    for attr in /proc/sys/net/ipv4/conf/*/send_redirects \
+                /proc/sys/net/ipv4/conf/*/accept_redirects \
+                /proc/sys/net/ipv4/conf/*/accept_source_route \
+                /proc/sys/net/ipv6/conf/*/accept_redirects; do
+        [ ! -e "$attr" ] || echo 0 > "$attr" || return 1
+    done
 }

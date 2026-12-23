@@ -65,7 +65,9 @@ export CCACHE_MAXSIZE="2G"
 		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
 	done
 	# Check the resolved features, including implicit Kconfig dependencies.
-	for sym in TUN NET_NS IP_MULTIPLE_TABLES IPV6_MULTIPLE_TABLES NF_CONNTRACK_MARK; do
+	grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr"' .config || exit 1
+	grep -qx 'CONFIG_DEFAULT_NET_SCH="fq"' .config || exit 1
+	for sym in SYN_COOKIES TCP_CONG_BBR TCP_CONG_CUBIC NET_SCH_FQ TUN NET_NS IP_MULTIPLE_TABLES IPV6_MULTIPLE_TABLES NF_CONNTRACK_MARK; do
 		grep -qx "CONFIG_$sym=y" .config || { echo "Missing built-in CONFIG_$sym" >&2; exit 1; }
 	done
 	for sym in NFT_REDIR NFT_TPROXY NFT_SOCKET NFT_FIB_INET NFT_QUEUE NETFILTER_NETLINK_QUEUE \
