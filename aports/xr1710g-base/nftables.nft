@@ -33,6 +33,7 @@ table inet fw4 {
 		# Preserve PMTU discovery, IPv6 neighbour discovery and DHCPv6.
 		ip protocol icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
 		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+		iifname { "br-lan", "br-iot" } ip6 hoplimit 255 icmpv6 type nd-router-solicit accept
 		ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
 		iifname "ppp0" ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
 		iifname { "br-lan", "br-iot" } meta l4proto { tcp, udp } th dport 53 accept
@@ -70,6 +71,6 @@ table inet fw4 {
 
 	chain postrouting {
 		type nat hook postrouting priority srcnat; policy accept;
-		oifname { "wan", "ppp0" } masquerade
+		meta nfproto ipv4 oifname { "wan", "ppp0" } masquerade
 	}
 }

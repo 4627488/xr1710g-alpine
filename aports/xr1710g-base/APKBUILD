@@ -7,7 +7,7 @@
 
 pkgname=xr1710g-base
 pkgver=1.0.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Alpine Linux hardware enablement & router base for Gemtek XR1710G"
 url="https://github.com/4627488/xr1710g-alpine"
 arch="aarch64"

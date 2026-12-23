@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+description="DHCPv6 prefix delegation on the PPP uplink"
+supervisor=supervise-daemon
+command=/usr/bin/udhcpc6
+command_args="-f -m -i ppp0 -r no -d -s /etc/ppp/xr-pd-event"
+respawn_delay=5
+depend() {
+    need nftables networking
+}
+stop_post() {
+    interface=ppp0 /etc/ppp/xr-pd-event deconfig
+}
