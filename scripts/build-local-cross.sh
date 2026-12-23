@@ -42,6 +42,9 @@ if [[ ! -e "$KSRC/.xr-ready" ]]; then
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-usb-7.3.patch"
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-eip93-7.3.patch"
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-pcs-calibration-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-cpufreq-bindings-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-cpufreq-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-cpufreq-dts-7.3.patch"
 		grep -q 'an7581-gemtek_xr1710g-ubi.dtb' arch/arm64/boot/dts/airoha/Makefile 2>/dev/null || \
 			echo 'dtb-$(CONFIG_ARCH_AIROHA) += an7581-gemtek_xr1710g-ubi.dtb' >> arch/arm64/boot/dts/airoha/Makefile
 		touch .xr-ready
@@ -58,7 +61,7 @@ export CCACHE_MAXSIZE="2G"
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" olddefconfig
 	# Check the resolved kernel config after Kconfig dependency resolution.
 	grep -qx "# CONFIG_NET_AIROHA_FLOW_STATS is not set" .config || { echo "Incompatible PPE statistics command" >&2; exit 1; }
-	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA NET_AIROHA_NPU MT7996_NPU MDIO_AIROHA PHY_AIROHA_PCIE PHY_AIROHA_AN7581_USB CRYPTO_DEV_EIP93 MEDIATEK_GE_SOC_PHY LEDS_TRIGGER_NETDEV NVMEM_LAYOUT_U_BOOT_ENV PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
+	for sym in AIROHA_CPU_PM_DOMAIN AIROHA_SCU ARM_AIROHA_SOC_CPUFREQ CPUFREQ_DT CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ_THERMAL AIROHA_THERMAL FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA NET_AIROHA_NPU MT7996_NPU MDIO_AIROHA PHY_AIROHA_PCIE PHY_AIROHA_AN7581_USB CRYPTO_DEV_EIP93 MEDIATEK_GE_SOC_PHY LEDS_TRIGGER_NETDEV NVMEM_LAYOUT_U_BOOT_ENV PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
 		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
 	done
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" -j"$JOBS" \

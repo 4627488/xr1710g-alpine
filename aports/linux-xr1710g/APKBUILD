@@ -5,7 +5,7 @@
 _flavor=xr1710g
 pkgname=linux-$_flavor
 pkgver=7.3.10
-pkgrel=3
+pkgrel=4
 pkgdesc="Mainline Linux kernel with Airoha AN7581 / Gemtek XR1710G hardware support"
 url="https://www.kernel.org"
 depends="initramfs-generator xr1710g-firmware"
@@ -26,6 +26,9 @@ source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.t
 	xr1710g-usb-7.3.patch
 	xr1710g-eip93-7.3.patch
 	xr1710g-pcs-calibration-7.3.patch
+	xr1710g-cpufreq-bindings-7.3.patch
+	xr1710g-cpufreq-7.3.patch
+	xr1710g-cpufreq-dts-7.3.patch
 	"
 
 builddir="$srcdir/linux-$pkgver"
@@ -58,6 +61,9 @@ prepare() {
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-usb-7.3.patch" || return 1
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-eip93-7.3.patch" || return 1
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-pcs-calibration-7.3.patch" || return 1
+	patch -p1 --batch -F0 < "$srcdir/xr1710g-cpufreq-bindings-7.3.patch" || return 1
+	patch -p1 --batch -F0 < "$srcdir/xr1710g-cpufreq-7.3.patch" || return 1
+	patch -p1 --batch -F0 < "$srcdir/xr1710g-cpufreq-dts-7.3.patch" || return 1
 
 	# Merge Alpine ARM64 defconfig + XR1710G fragment
 	make ARCH=arm64 defconfig
@@ -65,7 +71,7 @@ prepare() {
 	make ARCH=arm64 olddefconfig
 	# Check the resolved kernel config after Kconfig dependency resolution.
 	grep -qx "# CONFIG_NET_AIROHA_FLOW_STATS is not set" .config || { echo "Incompatible PPE statistics command" >&2; exit 1; }
-	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA NET_AIROHA_NPU MT7996_NPU MDIO_AIROHA PHY_AIROHA_PCIE PHY_AIROHA_AN7581_USB CRYPTO_DEV_EIP93 MEDIATEK_GE_SOC_PHY LEDS_TRIGGER_NETDEV NVMEM_LAYOUT_U_BOOT_ENV PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
+	for sym in AIROHA_CPU_PM_DOMAIN AIROHA_SCU ARM_AIROHA_SOC_CPUFREQ CPUFREQ_DT CPU_FREQ_DEFAULT_GOV_SCHEDUTIL CPU_FREQ_THERMAL AIROHA_THERMAL FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA NET_AIROHA_NPU MT7996_NPU MDIO_AIROHA PHY_AIROHA_PCIE PHY_AIROHA_AN7581_USB CRYPTO_DEV_EIP93 MEDIATEK_GE_SOC_PHY LEDS_TRIGGER_NETDEV NVMEM_LAYOUT_U_BOOT_ENV PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
 		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
 	done
 }

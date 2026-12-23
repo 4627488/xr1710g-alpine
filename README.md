@@ -71,7 +71,15 @@ sudo ./scripts/customize-personal-itb.sh \
 - NPU 固件在高地址返回成功却未写回版本，低地址实测返回 0.1111。本板的 dma-ranges 使用验证过的低 1 GiB DMA 窗口，保留完整的 2 GiB 内存。该窗口是保守配置，可能增加 SWIOTLB 复制开销。不要在启动参数里添加 mem=1024M。
 - 0.1111 固件拒绝 PPE 可选统计命令，导致流表初始化失败。该板关闭 NET_AIROHA_FLOW_STATS。保持默认防火墙和软件转发路径可用。
 - 在 LAN 客户端持续下载时，以 root 在路由器执行 `sh scripts/check-hardware.sh`。检查内核 HW_OFFLOAD 和 PPE bind 两个计数。连接结束后表项可过期，空闲读数不能用来判断吞吐。脚本只读，基本检查失败返回非零。
-- 本机 CPU 的固件调频接口返回 0，未注册 cpufreq 策略。上游 DTS 未指定 PSCI 深度空闲状态。保留硬件保护，不推测电压或频率。
+- 四核共享 CPUFreq 策略，默认使用 schedutil。可用频率从 500 MHz 到 1200 MHz，步进 50 MHz。上游 DTS 未指定 PSCI 深度空闲状态。
 - AN7581 早期版本的 USXGMII 接收校准优先选择跨过目标且变化最缓的下降区间，从低端 IDAC 开始细调。找不到合适区间时沿用原粗调选择。保留原硬件锁定判断和重试上限。
 - LAN2 实测通过空口重开、热插及接线重启。接千兆网卡时，DHCP、DNS 和 HTTPS 正常，下载 Alpine 软件包索引时观察到对应客户端的双向 PPE BND 表项。复测时请同时检查网桥转发、收发计数和内核日志。仅看到电脑端协商速率不能确认 PCS 已锁定。尚未验证 2.5/5/10 Gb/s 对端。
 - 对 OpenWrt 的 310-10 逐函数移植，确保 phylink 在关闭网口时解除绑定，修改 MAC 时保持连接。通过 LAN4 下载 Alpine 软件包索引时，在连接跟踪中观察到 HW_OFFLOAD，在 PPE 中观察到该客户端的双向 BND 表项。该测试不代表万兆吞吐。
+
+### XR1710G UBI 旧固件的 CPU 调频
+
+参考 [Jimmie Nguyen 的 OpenWrt PR 27661](https://github.com/openwrt/openwrt/pull/27661)，适配 Linux 7.3.10。保留原生 SMC 接口优先。仅在 XR1710G UBI 的 GET_FREQ 返回零时尝试使用设备树提供的 MCUCFG 与 chip SCU。驱动检查当前时钟源、分频器与 PLL 编码，遇到未知配置停止初始化。所有档位沿用设备树频率表，不写电压、ATF 或 U-Boot。
+
+调频与温控驱动共用 SCU 写保护锁。切换期间用 PLL2 临时供时，写入新值后读回检查。若写入和回滚都失败，保留 PLL2 并报告错误。此故障路径未做实机注入测试。
+
+实机检查可读取 `/sys/devices/system/cpu/cpufreq/policy0/` 下的 `related_cpus`、`cpuinfo_cur_freq`、`scaling_governor`、`stats/time_in_state`。连续两次读取在动态调频下可能不同。使用只读检查脚本核对时钟档位和 CPU cooling device。不要把空闲频率或瞬时温度换算为节电比例。

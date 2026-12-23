@@ -1,0 +1,30 @@
+Subject: [PATCH] arm64: dts: airoha: describe XR1710G UBI CPU clock controls
+
+Provide both system controller references for the CPU performance domain.
+---
+ .../boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts  |   10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts b/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
+--- a/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
++++ b/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
+@@ -8,9 +8,19 @@
+ 	model = "Gemtek XR1710G (UBI)";
+ 	compatible = "gemtek,xr1710g-ubi", "airoha,an7581", "airoha,en7581";
+ 
++	mcucfg: syscon@1efbe000 {
++		compatible = "airoha,en7581-mcucfg", "syscon";
++		reg = <0 0x1efbe000 0 0x1000>;
++	};
++
+ 	aliases {
+ 		label-mac-device = &gdm2;
+ 	};
++};
++
++&cpufreq {
++	airoha,mcucfg = <&mcucfg>;
++	airoha,chip-scu = <&chip_scu>;
+ };
+ 
+ &en7581_pinctrl {
