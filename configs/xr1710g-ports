@@ -22,3 +22,27 @@ start() {
     eerror "Missing Ethernet port. Check dmesg and the AN7581 device tree."
     return 1
 }
+
+start_post() {
+    local port color led attr
+    for port in 3 4; do
+        for color in green amber; do
+            for led in /sys/class/leds/*:"$color":lan-"$port"; do
+                [ -w "$led/trigger" ] || continue
+                echo netdev > "$led/trigger"
+                echo "lan$port" > "$led/device_name"
+                # Clear any hardware defaults inherited from the bootloader.
+                for attr in "$led"/link "$led"/link_* "$led"/half_duplex "$led"/full_duplex "$led"/rx "$led"/tx; do
+                    [ ! -w "$attr" ] || echo 0 > "$attr"
+                done
+                if [ "$color" = green ]; then
+                    echo 1 > "$led/link"
+                else
+                    echo 1 > "$led/rx"
+                    echo 1 > "$led/tx"
+                fi
+            done
+        done
+    done
+    return 0
+}
