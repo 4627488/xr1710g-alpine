@@ -52,7 +52,16 @@ check 'Default FQ' grep -qx fq /proc/sys/net/core/default_qdisc
 check 'SYN cookies' grep -qx 1 /proc/sys/net/ipv4/tcp_syncookies
 check 'IPv4 forwarding' grep -qx 1 /proc/sys/net/ipv4/ip_forward
 check 'PPPoE interface' test -d /sys/class/net/ppp0
-check 'NPU bound' test -L /sys/bus/platform/devices/1e900000.npu/driver
+check 'MT7996 module' test -d /sys/module/mt7996e
+if dmesg | grep -Eq 'mt7996_mac_tx_free|L1 SER recovery start|chip full reset failed|failed getting NPU fw version'; then
+    echo 'check MT7996 recovery or TX completion errors'
+    warn=1
+fi
+if [ -e /proc/sys/net/ipv6/conf/ppp0/accept_ra ] && ip -6 route show default dev ppp0 | grep -q ^default; then
+    check 'Prefix delegation service' rc-service xr-pd status
+    check 'LAN delegated prefix' test -s /run/xr-pd/br-lan
+fi
+check 'Ethernet NPU bound' test -L /sys/bus/platform/devices/1e900000.npu/driver
 dmesg | grep -E 'NPU (fw )?version:|pcs_config failed|cpufreq-dt:|Invalid calculated CRC32|WARNING:|chip full reset failed' || :
 check 'nftables flowtable' nft list flowtable inet fw4 ft
 if [ -r /sys/kernel/debug/ppe/bind ]; then

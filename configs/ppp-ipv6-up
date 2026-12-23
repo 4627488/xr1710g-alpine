@@ -2,3 +2,4 @@
 # Accept ISP router advertisements on the PPP uplink while forwarding.
 [ "$1" = ppp0 ] || exit 0
 echo 2 > /proc/sys/net/ipv6/conf/ppp0/accept_ra
+rc-service xr-pd start

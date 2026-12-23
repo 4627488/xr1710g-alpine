@@ -1,0 +1,53 @@
+#!/bin/sh
+# BusyBox udhcpc6 exports a fully expanded IPv6 prefix and valid lifetime.
+set -eu
+[ "${interface:-}" = ppp0 ] || exit 0
+state=/run/xr-pd
+umask 077
+mkdir -p "$state"
+
+withdraw() {
+    local dev="$1" old
+    [ -f "$state/$dev" ] || return 0
+    read -r old < "$state/$dev"
+    ip -6 addr del "$old" dev "$dev" 2>/dev/null || :
+    rm -f "$state/$dev"
+}
+
+assign() {
+    local dev="$1" addr="$2"
+    if [ -f "$state/$dev" ] && ! grep -Fxq "$addr" "$state/$dev"; then
+        withdraw "$dev"
+    fi
+    ip -6 addr replace "$addr" dev "$dev" valid_lft "$lease" preferred_lft "$preferred"
+    echo "$addr" > "$state/$dev"
+}
+
+case "$1" in
+    deconfig|unbound)
+        withdraw br-lan
+        withdraw br-iot
+        exit 0 ;;
+    bound|renew) ;;
+    *) exit 0 ;;
+esac
+
+lease=${ipv6prefix_lease:-}
+case "$lease" in ''|*[!0-9]*) exit 1 ;; esac
+[ "$lease" -gt 0 ] || exit 1
+preferred=$((lease * 3 / 4))
+prefix=${ipv6prefix%/*}
+bits=${ipv6prefix#*/}
+case "$bits" in ''|*[!0-9]*) exit 1 ;; esac
+[ "$bits" -ge 32 ] && [ "$bits" -le 64 ] || exit 1
+# Do not evaluate any text supplied by the server as shell code.
+echo "$prefix" | grep -Eq '^([0-9a-fA-F]{4}:){7}[0-9a-fA-F]{4}$' || exit 1
+base=$(echo "$prefix" | cut -d: -f1-3)
+subnet=$(echo "$prefix" | cut -d: -f4)
+assign br-lan "$base:$subnet::1/64"
+if [ "$bits" -lt 64 ]; then
+    next=$(printf '%x' "$((0x$subnet + 1))")
+    assign br-iot "$base:$next::1/64"
+else
+    withdraw br-iot
+fi

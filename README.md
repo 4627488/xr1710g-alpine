@@ -97,3 +97,15 @@ sudo ./scripts/customize-personal-itb.sh \
 - input 和 forward 默认丢弃。IoT 可用 DHCP、DNS 和外网，不能主动连接 LAN。管理 SSH 限 LAN。PPE 仅处理外网返回的已建立连接，代理和跨区流量不参与。
 - 先运行 `nft -c -f /etc/nftables.nft`，通过后执行 `rc-service nftables reload`。只替换 inet fw4，保留其他服务的表。避免 stop/start 清空整个规则集。
 - 无盘系统用 `lbu status` 核对 /etc 变化，必要时用 `lbu include` 指定文件，再执行 `lbu commit`。临时 nft 或 sysctl 命令不会自动变成配置文件。
+
+## PPPoE 前缀委派和无线验收
+
+IPv6CP 完成时，`/etc/ppp/ipv6-up` 在 ppp0 接收运营商 RA 并启动按需服务 xr-pd。BusyBox udhcpc6 只申请 IA_PD。事件脚本使用 Alpine 3.25 上实测的八组完整十六进制格式，按租期设置地址。首个 /64 用于 br-lan，下一个用于 br-iot。只有 /64 时仅给 LAN。dnsmasq 通过接口地址构造 RA，发布 SLAAC、DNS 和 PPPoE MTU。IPv4 保留 masquerade，IPv6 由运营商路由。IPv6CP 断开时撤销地址。此方案要求运营商支持 PD，未实现 IPv6 中继。
+
+升级已有系统时，请先合并本仓库的 dnsmasq 和 nftables 配置，并按 scripts/build-images.sh 的路径安装 xr-pd 和三个 PPP 脚本，保留原有运营商设置。不要将 xr-pd 加入 default。无盘安装注意 lbu include 及 lbu commit。检查 `rc-service xr-pd status`、`ip -6 route show default dev ppp0`、`ip -6 addr show dev br-lan scope global`，再从客户端检查新地址和外网。运行 `sh scripts/test-pd.sh` 可离线测试事件处理。
+
+本板无线使用原生 mt76 PCIe DMA。启用可选 MT7996_NPU 曾出现 tx_free 警告，在测试接收队列和中断修复后仍观察到 SER、PCIe 超时及固件恢复失败。保留 NET_AIROHA_NPU 和有线 PPE。不要将这个选择推广为所有硬件或固件的结论。内核与模块须一起升级。
+
+可选的 `sh scripts/hostapd-radio-profile.sh 0 < original.conf > candidate.conf` 处理本板的 hostapd 备份格式。索引 0、1、2 分别对应 2.4、5、6 GHz。请在权限受限目录执行并设置 umask 077。脚本给 HE 无线电添加 BSS Color，为启用 SAE 和强制 PMF 的 MLO BSS 补充 802.11k、BSS Transition 和 MBO，保留显式设置。信道应按实测选取。6 GHz 若标为 no IR，请保留双频配置。检查 hostapd_cli 的各链路状态和客户端实际收发。
+
+在客户端持续下载直连资源时，路由器运行 `sh scripts/check-ppe.sh CLIENT_IP CLIENT_TCP_SOURCE_PORT`。检查原方向的 HW_OFFLOAD 和全局 PPE 绑定数是否同时非零。空闲表、代理终止的连接和不足以触发卸载的短流无法证明故障。全局计数不能单独证明特定流的双向匹配，也不能作为吞吐率。
