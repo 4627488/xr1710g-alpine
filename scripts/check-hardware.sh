@@ -47,6 +47,10 @@ if [ -d "$policy" ]; then
     printf '      %s kHz (%s)\n' "$(cat "$policy/cpuinfo_cur_freq")" "$(cat "$policy/scaling_governor")"
 fi
 check 'CPU cooling device' grep -qx 'cpufreq-cpu0' /sys/class/thermal/cooling_device*/type
+check 'TCP BBR' grep -qx bbr /proc/sys/net/ipv4/tcp_congestion_control
+check 'Default FQ' grep -qx fq /proc/sys/net/core/default_qdisc
+check 'SYN cookies' grep -qx 1 /proc/sys/net/ipv4/tcp_syncookies
+check 'IPv4 forwarding' grep -qx 1 /proc/sys/net/ipv4/ip_forward
 check 'PPPoE interface' test -d /sys/class/net/ppp0
 check 'NPU bound' test -L /sys/bus/platform/devices/1e900000.npu/driver
 dmesg | grep -E 'NPU (fw )?version:|pcs_config failed|cpufreq-dt:|Invalid calculated CRC32|WARNING:|chip full reset failed' || :

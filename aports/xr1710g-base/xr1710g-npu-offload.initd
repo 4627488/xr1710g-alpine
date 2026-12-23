@@ -1,6 +1,5 @@
 #!/sbin/openrc-run
-# Dynamically binds active LAN/WAN/PPPoE/Wi-Fi interfaces into Airoha AN7581
-# PPE/NPU hardware flowtable (avoids boot race conditions).
+# Refresh physical PPE bindings. Only nftables.nft owns forwarding policy.
 
 name="xr1710g-npu-offload"
 description="Airoha AN7581 PPE/NPU hardware flowtable binder"
@@ -19,14 +18,8 @@ bind_interfaces() {
 		fi
 	done
 	[ -n "$devs" ] || return 1
-	if nft list flowtable inet fw4 ft >/dev/null 2>&1; then
-		nft add flowtable inet fw4 ft "{ hook ingress priority filter; devices = { $devs }; flags offload; counter; }"
-	else
-		nft -f - <<EOF
-add flowtable inet fw4 ft { hook ingress priority filter; devices = { $devs }; flags offload; counter; }
-insert rule inet fw4 forward meta l4proto { tcp, udp } flow add @ft
-EOF
-	fi
+	nft list flowtable inet fw4 ft >/dev/null || return 1
+	nft add flowtable inet fw4 ft "{ hook ingress priority filter; devices = { $devs }; flags offload; counter; }"
 
 }
 
