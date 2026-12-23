@@ -143,6 +143,9 @@ CONFIG_PHYLINK=y
 # A modular HSR caps NET_DSA at m even with NET_DSA=y.
 # CONFIG_HSR is not set
 CONFIG_MEDIATEK_GE_PHY=y
+# AN7581 internal LAN PHYs select the gbe-led pinctrl state at probe.
+CONFIG_MEDIATEK_GE_SOC_PHY=y
+CONFIG_LEDS_TRIGGER_NETDEV=y
 CONFIG_NET_DSA_TAG_MTK=y
 CONFIG_NET_DSA=y
 CONFIG_NET_DSA_MT7530=y
