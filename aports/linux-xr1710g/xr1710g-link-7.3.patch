@@ -254,7 +254,7 @@ Rebased on Linux 7.3.10 after xr1710g-7.3.patch.
 +	}
 +
 +	priv->sds_retries = 0;
-+	mod_delayed_work(system_wq, &priv->sds_work,
++	mod_delayed_work(system_percpu_wq, &priv->sds_work,
 +			 msecs_to_jiffies(RTL826X_SDS_POLL_MS));
 +}
 +

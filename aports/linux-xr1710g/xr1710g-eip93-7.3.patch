@@ -1,0 +1,22 @@
+crypto: inside-secure/eip93 - request a hard IRQ without IRQF_ONESHOT
+
+The handler masks RDR_THRESH and schedules a tasklet. There is no
+thread_fn to unmask a oneshot IRQ. Use the hard IRQ API and preserve
+the trigger type from the interrupt controller.
+
+--- a/drivers/crypto/inside-secure/eip93/eip93-main.c
++++ b/drivers/crypto/inside-secure/eip93/eip93-main.c
+@@ -429,11 +429,10 @@
+ 	eip93->irq = platform_get_irq(pdev, 0);
+ 	if (eip93->irq < 0)
+ 		return eip93->irq;
+ 
+-	ret = devm_request_threaded_irq(eip93->dev, eip93->irq, eip93_irq_handler,
+-					NULL, IRQF_ONESHOT,
+-					dev_name(eip93->dev), eip93);
++	ret = devm_request_irq(eip93->dev, eip93->irq, eip93_irq_handler, 0,
++			       dev_name(eip93->dev), eip93);
+ 	if (ret)
+ 		return ret;
+ 
+ 	ret = eip93_desc_init(eip93);
