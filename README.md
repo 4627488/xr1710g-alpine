@@ -83,3 +83,9 @@ sudo ./scripts/customize-personal-itb.sh \
 调频与温控驱动共用 SCU 写保护锁。切换期间用 PLL2 临时供时，写入新值后读回检查。若写入和回滚都失败，保留 PLL2 并报告错误。此故障路径未做实机注入测试。
 
 实机检查可读取 `/sys/devices/system/cpu/cpufreq/policy0/` 下的 `related_cpus`、`cpuinfo_cur_freq`、`scaling_governor`、`stats/time_in_state`。连续两次读取在动态调频下可能不同。使用只读检查脚本核对时钟档位和 CPU cooling device。不要把空闲频率或瞬时温度换算为节电比例。
+
+### 透明代理内核支持
+
+内置 TUN、IPv4/IPv6 策略路由与连接标记。nftables 的 REDIRECT、TPROXY、socket、FIB、NFQUEUE 以及 IFB、HTB、CAKE 等按需加载。两个构建入口都会检查 Kconfig 最终结果。升级时使用同一轮构建的内核和模块，保留已有的 nftables 和 PPE 转发配置。
+
+在路由器以 root 执行 `sh scripts/check-proxy-kernel.sh`。依赖 unshare、iproute2、tc 和 nftables。脚本在独立网络命名空间创建双栈策略路由、TUN 和临时规则，退出时由内核清理，已加载的模块可能保留。检查覆盖规则安装和路由查找，实际代理连通性需另行验证。本补丁不会自动接管流量，也不包含用户订阅。
