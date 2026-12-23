@@ -52,6 +52,7 @@ done
 sed -i "1s|.*|https://4627488.github.io/xr1710g-alpine/aports|" "$ROOTFS/etc/apk/repositories"
 sed -i 's/^DROPBEAR_OPTS=.*/DROPBEAR_OPTS="-s -p 192.168.1.1:22"/' "$ROOTFS/etc/conf.d/dropbear"
 
+install -Dm755 "$ROOT_DIR/configs/ppp-ipv6-up" "$ROOTFS/etc/ppp/ipv6-up"
 install -Dm755 "$ROOT_DIR/configs/xr-wan" "$ROOTFS/etc/init.d/xr-wan"
 install -Dm755 "$ROOT_DIR/configs/xr-storage" "$ROOTFS/etc/xr-storage"
 printf '%s\n' nf_conntrack nf_flow_table_inet nft_flow_offload pppoe mt7996e >> "$ROOTFS/etc/modules"
