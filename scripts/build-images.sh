@@ -42,15 +42,28 @@ cp -a "$ROOT_DIR/configs/fstab" "$ROOTFS/etc/fstab"
 cp -a "$ROOTFS/usr/share/xr1710g/nftables.nft" "$ROOTFS/etc/nftables.nft"
 echo "xr1710g-alpine" > "$ROOTFS/etc/hostname"
 ln -sf /sbin/init "$ROOTFS/init"
+install -Dm755 "$ROOT_DIR/configs/xr1710g-ports" "$ROOTFS/etc/init.d/xr1710g-ports"
+mkdir -p "$ROOTFS/lib/firmware"
+for fw in airoha mediatek rtl_nic; do
+	test -d "$ROOTFS/usr/lib/firmware/$fw"
+	ln -sfn "../../usr/lib/firmware/$fw" "$ROOTFS/lib/firmware/$fw"
+done
+sed -i "1s|.*|https://4627488.github.io/xr1710g-alpine/aports|" "$ROOTFS/etc/apk/repositories"
+sed -i 's/^DROPBEAR_OPTS=.*/DROPBEAR_OPTS="-s -p 192.168.1.1:22"/' "$ROOTFS/etc/conf.d/dropbear"
 
+install -Dm755 "$ROOT_DIR/configs/xr-wan" "$ROOTFS/etc/init.d/xr-wan"
+install -Dm755 "$ROOT_DIR/configs/xr-storage" "$ROOTFS/etc/xr-storage"
+printf '%s\n' nf_conntrack nf_flow_table_inet nft_flow_offload pppoe mt7996e >> "$ROOTFS/etc/modules"
+printf '%s\n' 'nameserver 127.0.0.1' > "$ROOTFS/etc/resolv.conf"
+for fw in rtl8261n.bin rtl8264b.bin; do test -s "$ROOTFS/lib/firmware/$fw"; done
 # Enable standard Alpine + XR1710G OpenRC services
-for svc in devfs dmesg mdev hwdrivers; do
+for svc in devfs procfs sysfs dmesg mdev hwdrivers; do
 	ln -sf "/etc/init.d/$svc" "$ROOTFS/etc/runlevels/sysinit/$svc"
 done
-for svc in modules sysctl hostname bootmisc networking xr1710g-fan; do
+for svc in fsck root localmount modules sysctl hostname bootmisc syslog klogd xr1710g-ports networking xr1710g-fan; do
 	ln -sf "/etc/init.d/$svc" "$ROOTFS/etc/runlevels/boot/$svc"
 done
-for svc in dropbear hostapd-mlo nftables xr1710g-npu-offload dnsmasq chronyd; do
+for svc in dropbear nftables xr1710g-npu-offload dnsmasq chronyd; do
 	ln -sf "/etc/init.d/$svc" "$ROOTFS/etc/runlevels/default/$svc"
 done
 for svc in mount-ro killprocs; do
@@ -60,9 +73,11 @@ done
 echo "[3/4] Packing initramfs (cpio.gz) & SquashFS..."
 KERNEL="$ROOTFS/boot/vmlinuz-xr1710g"
 DTB="$ROOTFS/boot/dtbs-xr1710g/airoha/an7581-gemtek_xr1710g-ubi.dtb"
+cp "$DTB" "$BUILD_DIR/ramboot.dtb"
+fdtput -t s "$BUILD_DIR/ramboot.dtb" /chosen bootargs 'console=ttyS0,115200 earlycon panic=20 rdinit=/sbin/init'
 gzip -9 -c "$KERNEL" > "$BUILD_DIR/vmlinuz-xr1710g.gz"
 
-(cd "$ROOTFS" && find . -print0 | cpio --null -ov --format=newc 2>/dev/null | gzip -9 > "$BUILD_DIR/rootfs.cpio.gz")
+(cd "$ROOTFS" && find . -path ./boot -prune -o -print0 | cpio --null -ov --format=newc 2>/dev/null | gzip -9 > "$BUILD_DIR/rootfs.cpio.gz")
 mksquashfs "$ROOTFS" "$BUILD_DIR/rootfs.squashfs" -comp xz -b 256k -noappend -no-xattrs >/dev/null
 
 echo "[4/4] Building U-Boot FIT (.itb) images..."
@@ -76,12 +91,12 @@ cat > "$BUILD_DIR/initramfs.its" <<EOF
 			description = "Mainline Linux (linux-xr1710g)";
 			data = /incbin/("$BUILD_DIR/vmlinuz-xr1710g.gz");
 			type = "kernel"; arch = "arm64"; os = "linux"; compression = "gzip";
-			load = <0x80080000>; entry = <0x80080000>;
+			load = <0x80200000>; entry = <0x80200000>;
 			hash-1 { algo = "crc32"; }; hash-2 { algo = "sha1"; };
 		};
 		fdt-1 {
 			description = "Gemtek XR1710G (UBI) DTB";
-			data = /incbin/("$DTB");
+			data = /incbin/("$BUILD_DIR/ramboot.dtb");
 			type = "flat_dt"; arch = "arm64"; compression = "none";
 			hash-1 { algo = "crc32"; }; hash-2 { algo = "sha1"; };
 		};
@@ -110,7 +125,7 @@ cat > "$BUILD_DIR/sysupgrade.its" <<EOF
 			description = "Mainline Linux (linux-xr1710g)";
 			data = /incbin/("$BUILD_DIR/vmlinuz-xr1710g.gz");
 			type = "kernel"; arch = "arm64"; os = "linux"; compression = "gzip";
-			load = <0x80080000>; entry = <0x80080000>;
+			load = <0x80200000>; entry = <0x80200000>;
 			hash-1 { algo = "crc32"; }; hash-2 { algo = "sha1"; };
 		};
 		fdt-1 {

@@ -1,0 +1,7 @@
+*.patch whitespace=-blank-at-eol,-space-before-tab
+*.sh text eol=lf
+*.initd text eol=lf
+*.trigger text eol=lf
+APKBUILD text eol=lf
+configs/* text eol=lf
+*.patch text eol=lf

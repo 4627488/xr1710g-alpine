@@ -12,9 +12,27 @@ depend() {
 }
 
 start_pre() {
+	local n=0
+	while [ ! -d /sys/class/net/phy0.0-ap0 ]; do
+		if [ -d /sys/class/net/wlan0 ]; then
+			ip link set wlan0 down
+			ip link set wlan0 name phy0.0-ap0 || return 1
+			break
+		fi
+		n=$((n + 1))
+		[ "$n" -lt 20 ] || return 1
+		sleep 1
+	done
+	ip link set phy0.0-ap0 down || return 1
+	local base last
+	base=$(cat /sys/class/net/eth0/address) || return 1
+	last=${base##*:}
+	base=$(printf "%s:%02x" "${base%:*}" "$(( (0x$last + 2) & 254 ))")
+	ip link set phy0.0-ap0 address "$base" || return 1
+	iw dev phy0.0-ap0 set type __ap || return 1
 	iw reg set "${WIFI_COUNTRY:-US}" 2>/dev/null || true
 	local cfgs=""
-	for f in ${HOSTAPD_CONFIGS:-/etc/hostapd/phy0.0.conf /etc/hostapd/phy0.1.conf /etc/hostapd/phy0.2.conf}; do
+	for f in ${HOSTAPD_CONFIGS:-/etc/hostapd/phy0.0.conf /etc/hostapd/phy0.1.conf}; do
 		[ -f "$f" ] && cfgs="$cfgs $f"
 	done
 	if [ -z "$cfgs" ]; then

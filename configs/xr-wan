@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+description="XR1710G ISP uplink"
+command=/usr/sbin/pppd
+command_args="call isp nodetach"
+command_background=true
+pidfile=/run/xr-wan.pid
+depend() {
+    need networking nftables
+    after xr1710g-ports
+}
+start_pre() {
+    nft list chain inet fw4 input >/dev/null || return 1
+    ip link set wan up || return 1
+    sysctl -w net.ipv4.ip_forward=1
+}

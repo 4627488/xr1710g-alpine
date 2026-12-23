@@ -6,14 +6,14 @@
 
 pkgname=xr1710g-firmware
 pkgver=2026.12
-pkgrel=0
+pkgrel=1
 pkgdesc="Hardware firmware blobs for Gemtek XR1710G (Airoha NPU, MT7996E Wi-Fi 7, RTL826x)"
 url="https://github.com/4627488/xr1710g-alpine"
 arch="noarch"
 license="custom"
 options="!strip !check !fhs"
 
-# Populated by scripts/sync-upstream.sh from linux-firmware & 4627488/openwrt
+# Populated by scripts/sync-upstream.sh from linux-firmware and OpenWrt
 source=""
 
 package() {
@@ -24,6 +24,8 @@ package() {
 	fi
 
 	mkdir -p "$pkgdir/usr/lib/firmware"
+	install -Dm644 "$fw_src/rtl8261n.bin" "$pkgdir/lib/firmware/rtl8261n.bin"
+	install -Dm644 "$fw_src/rtl8264b.bin" "$pkgdir/lib/firmware/rtl8264b.bin"
 	for sub in airoha mediatek rtl_nic; do
 		if [ -d "$fw_src/$sub" ]; then
 			cp -a "$fw_src/$sub" "$pkgdir/usr/lib/firmware/"

@@ -26,8 +26,8 @@ cat > "$ITS" <<EOF
 			arch = "arm64";
 			os = "linux";
 			compression = "gzip";
-			load = <0x80080000>;
-			entry = <0x80080000>;
+			load = <0x80200000>;
+			entry = <0x80200000>;
 			hash-1 { algo = "sha1"; };
 		};
 		fdt-1 {

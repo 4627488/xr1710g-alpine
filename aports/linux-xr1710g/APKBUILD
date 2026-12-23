@@ -5,7 +5,7 @@
 _flavor=xr1710g
 pkgname=linux-$_flavor
 pkgver=7.3.10
-pkgrel=0
+pkgrel=1
 pkgdesc="Mainline Linux kernel with Airoha AN7581 / Gemtek XR1710G hardware support"
 url="https://www.kernel.org"
 depends="initramfs-generator xr1710g-firmware"
@@ -18,6 +18,8 @@ subpackages="$pkgname-dev:_dev"
 
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
 	config-xr1710g.aarch64
+	xr1710g-7.3.patch
+	xr1710g-link-7.3.patch
 	"
 
 builddir="$srcdir/linux-$pkgver"
@@ -25,22 +27,15 @@ builddir="$srcdir/linux-$pkgver"
 prepare() {
 	cd "$builddir"
 
-	# Apply minimal out-of-tree XR1710G / AN7581 patches synced from 4627488/openwrt
+	# Apply the tested XR1710G / AN7581 patches synced from openwrt/openwrt
+	[ -d "$startdir/patches" ] && [ -d "$startdir/dts" ] || return 1
 	if [ -d "$startdir/patches" ]; then
-		for p in "$startdir"/patches/*.patch; do
-			[ -f "$p" ] || continue
-			msg "Testing/applying $(basename "$p")"
-			if patch -p1 -N --dry-run < "$p" >/dev/null 2>&1; then
-				patch -p1 -N < "$p"
-			elif patch -p1 -R --dry-run < "$p" >/dev/null 2>&1; then
-				msg "Already upstream in $pkgver, skipping: $(basename "$p")"
-			else
-				warning "Patch needs rebase for $pkgver, skipping for now: $(basename "$p")"
-			fi
-		done
+		while IFS= read -r name; do
+			patch -p1 --batch -N < "$startdir/patches/$name" || exit 1
+		done < "$startdir/openwrt-patches.list"
 	fi
 
-	# Copy XR1710G Device Tree sources synced from 4627488/openwrt
+	# Copy XR1710G Device Tree sources synced from openwrt/openwrt
 	if [ -d "$startdir/dts" ]; then
 		mkdir -p arch/arm64/boot/dts/airoha
 		cp -a "$startdir"/dts/*.dts* arch/arm64/boot/dts/airoha/
@@ -49,10 +44,17 @@ prepare() {
 		fi
 	fi
 
+	patch -p1 --batch < "$srcdir/xr1710g-7.3.patch" || return 1
+	patch -p1 --batch < "$srcdir/xr1710g-link-7.3.patch" || return 1
+
 	# Merge Alpine ARM64 defconfig + XR1710G fragment
 	make ARCH=arm64 defconfig
 	scripts/kconfig/merge_config.sh -m .config "$srcdir/config-xr1710g.aarch64"
 	make ARCH=arm64 olddefconfig
+	# Check the resolved kernel config after Kconfig dependency resolution.
+	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA MDIO_AIROHA PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
+		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
+	done
 }
 
 build() {
