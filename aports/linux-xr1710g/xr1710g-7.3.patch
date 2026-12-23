@@ -35,8 +35,8 @@ NPU layout changes from 4627488/openwrt 1a57843fa83d99e648441ae54c84659ca6b6b877
  
  	/* Enable split for MIB counters for GDM3 and GDM4 */
  	airoha_fe_set(eth, REG_FE_GDM_MIB_CFG(AIROHA_GDM3_IDX),
-@@ -1934,7 +1934,7 @@
- 		return err;
+@@ -1936,7 +1936,7 @@
+ 	netif_tx_start_all_queues(netdev);
  
  	qdma = airoha_qdma_deref(dev);
 -	if (netdev_uses_dsa(netdev))

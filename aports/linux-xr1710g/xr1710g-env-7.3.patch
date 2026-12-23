@@ -1,0 +1,29 @@
+XR1710G: size the two redundant environments to the 16 KiB U-Boot record.
+The UBI volumes reserve additional eraseblocks outside the CRC.
+
+--- a/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
++++ b/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
+@@ -85,3 +85,23 @@
+ 	function-enumerator = <4>;
+ 	active-low;
+ };
++
++&spi_nand {
++	partitions {
++		partition@700000 {
++			volumes {
++				ubi-volume-ubootenv {
++					nvmem-layout {
++						env-size = <0x4000>;
++					};
++				};
++
++				ubi-volume-ubootenv2 {
++					nvmem-layout {
++						env-size = <0x4000>;
++					};
++				};
++			};
++		};
++	};
++};

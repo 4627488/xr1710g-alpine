@@ -30,7 +30,6 @@
 310-02-net-airoha-deassert-XSI-line-on-hw-init.patch
 310-07-airoha-ethernet-drop-xsi-mac-reset.patch
 310-09-net-pcs-airoha-add-PCS-driver-for-Airoha-AN7581-SoC.patch
-310-10-net-airoha-add-phylink-support.patch
 402-09-thermal-drivers-airoha-read-the-EN7581-CPU-sensor.patch
 600-13-ARM-dts-airoha-update-EN7523-dtsi-to-support-resets.patch
 915-02-net-airoha-Set-hw-QoS-parameter-according-to-the-pac.patch

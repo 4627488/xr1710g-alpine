@@ -1,0 +1,19 @@
+arm64: dts: airoha: constrain XR1710G shared DMA to low DRAM
+
+With 2 GiB installed, the MT7996 NPU firmware acknowledges mailbox
+requests at 0xfe046000 without returning data. At 0xbe703000 and
+0x82040000 the same request returns 0.1111. Keep the RAM map intact
+and describe the tested shared DMA window on the board bus. This is
+a conservative bound, not a claim about the exact silicon limit.
+
+--- a/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
++++ b/arch/arm64/boot/dts/airoha/an7581-gemtek_xr1710g-ubi.dts
+@@ -105,3 +105,8 @@
+ 		};
+ 	};
+ };
++
++&{/soc} {
++	/* Keep shared NPU, PPE and PCIe DMA in the tested low DRAM window. */
++	dma-ranges = <0 0x80000000 0 0x80000000 0 0x40000000>;
++};

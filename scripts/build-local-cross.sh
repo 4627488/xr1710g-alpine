@@ -34,8 +34,14 @@ if [[ ! -e "$KSRC/.xr-ready" ]]; then
 		done < "$ROOT_DIR/aports/linux-xr1710g/openwrt-patches.list"
 		mkdir -p arch/arm64/boot/dts/airoha
 		cp -a "$ROOT_DIR/aports/linux-xr1710g/dts/"*.dts* arch/arm64/boot/dts/airoha/
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-phylink-7.3.patch"
 		patch -p1 --batch < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-7.3.patch"
 		patch -p1 --batch < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-link-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-env-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-dma-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-usb-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-eip93-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-pcs-calibration-7.3.patch"
 		grep -q 'an7581-gemtek_xr1710g-ubi.dtb' arch/arm64/boot/dts/airoha/Makefile 2>/dev/null || \
 			echo 'dtb-$(CONFIG_ARCH_AIROHA) += an7581-gemtek_xr1710g-ubi.dtb' >> arch/arm64/boot/dts/airoha/Makefile
 		touch .xr-ready
@@ -51,7 +57,8 @@ export CCACHE_MAXSIZE="2G"
 	scripts/kconfig/merge_config.sh -m .config "$ROOT_DIR/aports/linux-xr1710g/config-xr1710g.aarch64"
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" olddefconfig
 	# Check the resolved kernel config after Kconfig dependency resolution.
-	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA MDIO_AIROHA PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
+	grep -qx "# CONFIG_NET_AIROHA_FLOW_STATS is not set" .config || { echo "Incompatible PPE statistics command" >&2; exit 1; }
+	for sym in FWNODE_PCS NET_VENDOR_AIROHA NET_AIROHA NET_AIROHA_NPU MT7996_NPU MDIO_AIROHA PHY_AIROHA_PCIE PHY_AIROHA_AN7581_USB CRYPTO_DEV_EIP93 MEDIATEK_GE_SOC_PHY LEDS_TRIGGER_NETDEV NVMEM_LAYOUT_U_BOOT_ENV PCS_AIROHA_AN7581 NET_DSA NET_DSA_MT7530 NET_DSA_MT7530_MMIO NET_DSA_TAG_MTK REALTEK_PHY I2C_MT7621 SENSORS_NCT7802 MTD_UBI_NVMEM BLK_DEV_INITRD RD_GZIP; do
 		grep -qx "CONFIG_$sym=y" .config || { echo "XR1710G requires built-in CONFIG_$sym" >&2; exit 1; }
 	done
 	make ARCH=arm64 CROSS_COMPILE="ccache aarch64-linux-gnu-" -j"$JOBS" \

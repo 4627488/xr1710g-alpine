@@ -15,7 +15,7 @@
 | **`linux-xr1710g`** | 仿官方 `linux-edge` 的主线 Linux 7.3 内核包 | Airoha AN7581 SoC/NPU/PPE、10G/2.5G USXGMII PCS + RTL826x、MT7530 DSA、MT7996E Wi-Fi 7 MLO、NCT7802 PWM、SLC SPI-NAND UBI/UBIFS (`zstd`) |
 | **`xr1710g-firmware`** | 硬件二进制固件包（`noarch`） | `/usr/lib/firmware/{airoha,mediatek/mt7996,rtl_nic}` |
 | **`hostapd-mlo`** | 上游 `hostapd` + `hostapd-mlo-openrc` | IEEE 802.11be 三频 MLO + WPA3 `SAE-EXT-KEY` / `GCMP-256` |
-| **`xr1710g-base`** | 硬件启用元包 + OpenRC 服务 + `apk` Trigger | `xr1710g-fan`（NCT7802 硬件温控曲线）、`xr1710g-npu-offload`（动态 NPU 流表绑定 + PPPoE hook）、原生 `nftables.nft`（LAN + 隔离 IoT + 硬件卸载）、`/boot` 自动重打 U-Boot FIT 触发器 |
+| **`xr1710g-base`** | 硬件启用元包 + OpenRC 服务 + `apk` Trigger | `xr1710g-fan`（NCT7802 硬件温控曲线）、`xr1710g-npu-offload`（在防火墙启动后绑定物理端口）、原生 `nftables.nft`（LAN + 隔离 IoT + 硬件卸载）、`/boot` 自动重打 U-Boot FIT 触发器 |
 
 ## 在另一台电脑上快速准备并刷入（启动前务必核对实机内存和存储布局）
 
@@ -59,7 +59,19 @@ sudo ./scripts/customize-personal-itb.sh \
 
 ### 驱动来源及实机记录
 
-- [OpenWrt 主线快照](https://github.com/openwrt/openwrt/tree/dad8b7a1014e362f79dc80c8f76438d6b224a28b/target/linux/airoha) 提供 DTS 和清单内补丁。两份本地补丁维护 Linux 7.3.10 的 phylink、PCS、RTL8261BE、PCIe 双通道及板级差异。具体来源见补丁开头。
+- [OpenWrt 主线快照](https://github.com/openwrt/openwrt/tree/dad8b7a1014e362f79dc80c8f76438d6b224a28b/target/linux/airoha) 提供 DTS 和清单内补丁。本地补丁维护 Linux 7.3.10 的 phylink、PCS、RTL8261BE、PCIe 双通道及板级差异。具体来源见补丁开头。
 - Realtek 固件使用 [OpenWrt 的 rtl826x-firmware 配方](https://github.com/openwrt/openwrt/tree/dad8b7a1014e362f79dc80c8f76438d6b224a28b/package/firmware/rtl826x-firmware) 和上游生成器。两份输出均校验 SHA256。
 - 本地交叉编译的内核搭配 Alpine 用户空间已在 XR1710G UBI 验证有线 DHCP、SSH、PPPoE、IPv4 NAT、DNS、HTTPS、风扇和 2.4/5 GHz AP。6 GHz 遇到 NO_IR 时保持关闭。加载 flowtable 不代表已发生硬件转发。
-- 该机从 UBIFS 卷根目录读取单独 FIT 文件，原 OpenWrt fit 保留。普通压缩文件读取失败，使用写入前已清除 FS_COMPR_FL 的文件成功。此经验仅适用于实测引导版本。不要将个人镜像、apkovl、配置备份或原始环境卷提交至 Git。
+- 该机从 UBIFS 卷根目录读取单独 FIT 文件，本机清理旧系统后仅保留 Alpine 和 U-Boot 的 HTTP 恢复入口。普通压缩文件读取失败，使用写入前已清除 FS_COMPR_FL 的文件成功。此经验仅适用于实测引导版本。不要将个人镜像、apkovl、配置备份或原始环境卷提交至 Git。
+
+### 2 GiB UBI 板型的硬件验收
+
+- Linux 7.3.10 使用 AN7581 内置千兆 PHY 控制 LAN3/4 指示灯。EIP93 以普通硬中断配合 tasklet 工作。USB PHY 来自 OpenWrt 快照的 263-03，沿用 7.3 的 PHY 目录布局。控制器按上游板级 DTS 保持关闭。
+- 两个 U-Boot 环境卷的有效记录在本机均为 16 KiB。刷入其他引导程序后要重新确认长度和冗余格式。DTS 中的 env-size 只控制 Linux 解析，不能修正用户空间工具的写入偏移。
+- NPU 固件在高地址返回成功却未写回版本，低地址实测返回 0.1111。本板的 dma-ranges 使用验证过的低 1 GiB DMA 窗口，保留完整的 2 GiB 内存。该窗口是保守配置，可能增加 SWIOTLB 复制开销。不要在启动参数里添加 mem=1024M。
+- 0.1111 固件拒绝 PPE 可选统计命令，导致流表初始化失败。该板关闭 NET_AIROHA_FLOW_STATS。保持默认防火墙和软件转发路径可用。
+- 在 LAN 客户端持续下载时，以 root 在路由器执行 `sh scripts/check-hardware.sh`。检查内核 HW_OFFLOAD 和 PPE bind 两个计数。连接结束后表项可过期，空闲读数不能用来判断吞吐。脚本只读，基本检查失败返回非零。
+- 本机 CPU 的固件调频接口返回 0，未注册 cpufreq 策略。上游 DTS 未指定 PSCI 深度空闲状态。保留硬件保护，不推测电压或频率。
+- AN7581 早期版本的 USXGMII 接收校准优先选择跨过目标且变化最缓的下降区间，从低端 IDAC 开始细调。找不到合适区间时沿用原粗调选择。保留原硬件锁定判断和重试上限。
+- LAN2 实测通过空口重开、热插及接线重启。接千兆网卡时，DHCP、DNS 和 HTTPS 正常，下载 Alpine 软件包索引时观察到对应客户端的双向 PPE BND 表项。复测时请同时检查网桥转发、收发计数和内核日志。仅看到电脑端协商速率不能确认 PCS 已锁定。尚未验证 2.5/5/10 Gb/s 对端。
+- 对 OpenWrt 的 310-10 逐函数移植，确保 phylink 在关闭网口时解除绑定，修改 MAC 时保持连接。通过 LAN4 下载 Alpine 软件包索引时，在连接跟踪中观察到 HW_OFFLOAD，在 PPE 中观察到该客户端的双向 BND 表项。该测试不代表万兆吞吐。
