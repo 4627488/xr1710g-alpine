@@ -18,6 +18,15 @@ for port in lan2 lan3 lan4 wan; do
     check "$port present" test -d "/sys/class/net/$port"
     if [ "$(cat "/sys/class/net/$port/carrier" 2>/dev/null || :)" = 1 ]; then
         printf '      %s %s Mb/s\n' "$port" "$(cat "/sys/class/net/$port/speed")"
+    elif [ "$port" = lan2 ] && command -v ethtool >/dev/null 2>&1; then
+        # An external PHY may finish negotiation while the SoC PCS is down.
+        speed=$(ethtool lan2 2>/dev/null | awk '/Speed:/ {print $2}')
+        case "$speed" in
+            [1-9]*Mb/s)
+                printf 'check lan2 PHY reports %s without carrier. Recheck after negotiation and inspect PCS logs.\n' "$speed"
+                warn=1
+                ;;
+        esac
     fi
 done
 for port in 3 4; do

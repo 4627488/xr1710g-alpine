@@ -1,0 +1,70 @@
+net: pcs: airoha: bracket the USXGMII RX calibration target
+
+The minor IDAC search only sets bits. The nearest coarse point on
+XR1710G can be below the target and on an unstable branch. Even
+when a fine sample is close to the target, the receiver can fail
+to lock after the global reset.
+
+Use the existing coarse samples to select the least steep falling
+interval containing the target. Retain the nearest sample as a
+fallback. Keep the existing hardware lock check and retry limit.
+
+---
+--- a/drivers/net/pcs/airoha/pcs-an7581.c
++++ b/drivers/net/pcs/airoha/pcs-an7581.c
+@@ -1482,9 +1482,12 @@
+ }
+ 
+ static u32 an7581_pcs_rx_prcal_idac_major(struct airoha_pcs_priv *priv,
+-					  int index, u32 target_fl_out)
++					  int index, u32 target_fl_out,
++					  phy_interface_t interface)
+ {
+ 	unsigned int fl_out_diff = UINT_MAX;
++	unsigned int span = UINT_MAX;
++	u32 prev = 0, bracket = 0;
+ 	unsigned int prcal_search;
+ 	u32 cdr_pr_idac = 0;
+ 
+@@ -1498,6 +1501,22 @@
+ 					     prcal_search);
+ 		fl_out = an7581_pcs_apply_cdr_pr_idac(priv, index, cdr_pr_idac_tmp);
+ 
++		/* The minor search can only increase the IDAC. On USXGMII
++		 * a coarse sample close to the target can be on a steep
++		 * branch that loses lock after reset. Prefer the start of
++		 * the shallowest falling interval spanning the target.
++		 * Skip the signed IDAC wrap and saturated samples.
++		 */
++		if (interface == PHY_INTERFACE_MODE_USXGMII &&
++		    prcal_search != BIT(2) && prev != FIELD_MAX(AIROHA_PCS_PMA_FL_OUT) &&
++		    prev >= target_fl_out && fl_out <= target_fl_out &&
++		    prev - fl_out < span) {
++			span = prev - fl_out;
++			bracket = FIELD_PREP(AIROHA_PCS_PMA_FORCE_CDR_PR_IDAC_MAJOR,
++					     prcal_search - 1);
++		}
++		prev = fl_out;
++
+ 		/* Use absolute values to find the closest one to target */
+ 		fl_out_diff_new = abs_diff(fl_out, target_fl_out);
+ 		dev_dbg(priv->dev, "Tested CDR Pr Idac: %x Fl Out: %x Diff: %u\n",
+@@ -1508,7 +1527,7 @@
+ 		}
+ 	}
+ 
+-	return cdr_pr_idac;
++	return span == UINT_MAX ? cdr_pr_idac : bracket;
+ }
+ 
+ static u32 an7581_pcs_rx_prcal_idac_minor(struct airoha_pcs_priv *priv, int index,
+@@ -1704,7 +1723,8 @@
+ 	 * Finally fine tune for the remaining bits to find the one that
+ 	 * produce the closest signal level.
+ 	 */
+-	cdr_pr_idac_major = an7581_pcs_rx_prcal_idac_major(priv, index, target_fl_out);
++	cdr_pr_idac_major = an7581_pcs_rx_prcal_idac_major(priv, index, target_fl_out,
++							   interface);
+ 
+ 	cdr_pr_idac = an7581_pcs_rx_prcal_idac_minor(priv, index,
+ 						     target_fl_out, cdr_pr_idac_major);

@@ -41,6 +41,7 @@ if [[ ! -e "$KSRC/.xr-ready" ]]; then
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-dma-7.3.patch"
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-usb-7.3.patch"
 		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-eip93-7.3.patch"
+		patch -p1 --batch -F0 < "$ROOT_DIR/aports/linux-xr1710g/xr1710g-pcs-calibration-7.3.patch"
 		grep -q 'an7581-gemtek_xr1710g-ubi.dtb' arch/arm64/boot/dts/airoha/Makefile 2>/dev/null || \
 			echo 'dtb-$(CONFIG_ARCH_AIROHA) += an7581-gemtek_xr1710g-ubi.dtb' >> arch/arm64/boot/dts/airoha/Makefile
 		touch .xr-ready

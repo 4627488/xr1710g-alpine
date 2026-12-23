@@ -5,7 +5,7 @@
 _flavor=xr1710g
 pkgname=linux-$_flavor
 pkgver=7.3.10
-pkgrel=2
+pkgrel=3
 pkgdesc="Mainline Linux kernel with Airoha AN7581 / Gemtek XR1710G hardware support"
 url="https://www.kernel.org"
 depends="initramfs-generator xr1710g-firmware"
@@ -25,6 +25,7 @@ source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.t
 	xr1710g-dma-7.3.patch
 	xr1710g-usb-7.3.patch
 	xr1710g-eip93-7.3.patch
+	xr1710g-pcs-calibration-7.3.patch
 	"
 
 builddir="$srcdir/linux-$pkgver"
@@ -56,6 +57,7 @@ prepare() {
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-dma-7.3.patch" || return 1
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-usb-7.3.patch" || return 1
 	patch -p1 --batch -F0 < "$srcdir/xr1710g-eip93-7.3.patch" || return 1
+	patch -p1 --batch -F0 < "$srcdir/xr1710g-pcs-calibration-7.3.patch" || return 1
 
 	# Merge Alpine ARM64 defconfig + XR1710G fragment
 	make ARCH=arm64 defconfig
